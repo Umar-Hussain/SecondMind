@@ -41,6 +41,8 @@ export default function Deviations({ user, setUser, onOpen, goLibrary, analysis 
 
   const loadOverview = useCallback(() => api.get("/my-openings").then(setOverview).catch((e) => setError(e.message)), []);
   useEffect(() => { loadOverview(); }, [loadOverview]);
+  const [courses, setCourses] = useState([]); // library courses, to recommend one per weak opening
+  useEffect(() => { api.get("/library").then(setCourses).catch(() => {}); }, []);
 
   useOnAnalysisDone(() => { loadOverview(); setSel(null); });
   // Seeing the finished result on this page clears the "Games ready" pill in the top bar.
@@ -162,7 +164,7 @@ export default function Deviations({ user, setUser, onOpen, goLibrary, analysis 
             <div className="dev-detail">
               {opening ? (
                 <OpeningDetail key={opening.color + opening.opening} o={opening} exitIdx={exitIdx} setExitIdx={setExitIdx}
-                  onOpen={onOpen} goLibrary={goLibrary} reload={loadOverview} />
+                  onOpen={onOpen} goLibrary={goLibrary} reload={loadOverview} courses={courses} />
               ) : (
                 <div className="dev-pick">
                   <p className="dev-pick-title">Pick an opening</p>
@@ -242,7 +244,8 @@ function Status({ o }) {
   return <span className="tag good">on track</span>;
 }
 
-function OpeningDetail({ o, exitIdx, setExitIdx, onOpen, goLibrary, reload }) {
+function OpeningDetail({ o, exitIdx, setExitIdx, onOpen, goLibrary, reload, courses = [] }) {
+  const course = findCourse(o.opening, o.color, courses);
   const exit = o.exits[exitIdx];
   const [detail, setDetail] = useState(null);
   const [msg, setMsg] = useState(null);
@@ -271,7 +274,9 @@ function OpeningDetail({ o, exitIdx, setExitIdx, onOpen, goLibrary, reload }) {
         {header}
         <Board fen={fenAfter(o.sample_line)} orientation={o.color} explore={false} max={boardMax()} canDrag={() => false} />
         <p>None of your repertoires covers this opening yet. A typical game went <b>{o.sample_line}</b>.</p>
-        <button className="primary" onClick={goLibrary}>Find a repertoire for it</button>
+        {course
+          ? <button className="primary" onClick={() => onOpen(course.id)}>Train this opening: {course.name}</button>
+          : <button className="primary" onClick={goLibrary}>Find a course for it</button>}
       </div>
     );
   }
@@ -334,7 +339,10 @@ function OpeningDetail({ o, exitIdx, setExitIdx, onOpen, goLibrary, reload }) {
           {detail?.game_links?.length > 0 && (
             <p className="small">Your games: {detail.game_links.map((g, i) => <a key={g} href={g} target="_blank" rel="noreferrer">#{i + 1} </a>)}</p>
           )}
-          <button className="primary" onClick={() => onOpen(exit.repertoire_id)}>Practise this repertoire</button>
+          <div className="dev-actions">
+            <button className="primary" onClick={() => onOpen(exit.repertoire_id)}>Practise this repertoire</button>
+            {course && <button onClick={() => onOpen(course.id)}>Train the {course.name} course</button>}
+          </div>
         </>
       ) : (
         <>
@@ -393,4 +401,13 @@ function JobProgress({ job, big }) {
       <div className="job-progress-bar"><span style={{ width: `${Math.max(3, job.percent)}%` }} /></div>
     </div>
   );
+}
+
+// The library course that teaches an opening you played: names are compared without spelling
+// differences ("Defence"/"Defense", apostrophes) and the colour must match.
+const norm = (t) => t.toLowerCase().replace(/defence/g, "defense").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+function findCourse(opening, color, courses) {
+  const o = norm(opening);
+  return courses.filter((c) => c.color === color && o.startsWith(norm(c.name).replace(/ defense$/, "")))
+    .sort((a, b) => b.name.length - a.name.length)[0] || null;
 }

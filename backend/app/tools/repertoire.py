@@ -556,3 +556,77 @@ def preview(tree: RepTree, max_lines: int = 4, max_plies: int = 40) -> dict:
         chapters.append({"label": label, "moves": " ".join(_san_line(path[:12])), "uci": path, "start": start})
     return {"fen": board.fen(), "key_move": key_move, "main_line": " ".join(_san_line(main[:10])),
             "chapters": chapters, "opening": info.name, "positions": len(tree.nodes)}
+
+
+def line_id(ucis: list[str]) -> str:
+    """Stable short id of a line (the same moves always give the same id)."""
+    import hashlib
+
+    return hashlib.sha1(" ".join(ucis).encode()).hexdigest()[:12]
+
+
+def lines(tree: RepTree, cap: int = 400, max_plies: int = 60, detail: bool = False) -> list[dict]:
+    """Every line of the repertoire, i.e. every path from the start to a position with no stored move.
+
+    Each line is something the player can learn and be tested on: ``{id, uci, plies}``; with
+    ``detail`` also the SAN moves, the opening name, a note per move (the stored comment, or the
+    name of the opening the move leads to) and who moves first.
+    """
+    from app.tools.openings import _pos_key, _table
+
+    table = _table() if detail else {}
+    out: list[dict] = []
+
+    def walk(board: chess.Board, ucis: list[str]) -> None:
+        if len(out) >= cap:
+            return
+        node = tree.nodes.get(fen_key(board))
+        options: list[str] = []
+        if node is not None:
+            options = [m for m in dict.fromkeys([*node.user_moves(), *node.opponent_moves]) if m]
+        legal = []
+        for uci in options:
+            try:
+                mv = chess.Move.from_uci(uci)
+            except ValueError:
+                continue
+            if mv in board.legal_moves:
+                legal.append(mv)
+        if not legal or len(ucis) >= max_plies:
+            if ucis:
+                out.append(_line_entry(ucis, tree, table, detail))
+            return
+        for mv in legal:
+            board.push(mv)
+            walk(board, ucis + [mv.uci()])
+            board.pop()
+            if len(out) >= cap:
+                return
+
+    walk(chess.Board(), [])
+    return out
+
+
+def _line_entry(ucis: list[str], tree: RepTree, table: dict, detail: bool) -> dict:
+    entry: dict = {"id": line_id(ucis), "uci": ucis, "plies": len(ucis)}
+    if not detail:
+        return entry
+    from app.tools.openings import _pos_key
+
+    board = chess.Board()
+    san, notes, last_name, label = [], {}, None, ""
+    for i, uci in enumerate(ucis):
+        node = tree.nodes.get(fen_key(board))
+        mv = chess.Move.from_uci(uci)
+        san.append(board.san(mv))
+        if node is not None and node.comment and board.turn == tree.user_turn:
+            notes[i] = node.comment
+        board.push(mv)
+        info = table.get(_pos_key(board))
+        if info:
+            label = info[1]
+            if info[1] != last_name:
+                last_name = info[1]
+                notes.setdefault(i, f"This is the {info[1]}.")
+    entry.update(san=san, notes=notes, label=label or tree.name)
+    return entry

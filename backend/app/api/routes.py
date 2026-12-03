@@ -28,7 +28,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.llm import agent
 from app.llm import client as llm_client
-from app.models import Briefing as BriefingRow, Game, Leak, SavedReport, Quiz, Repertoire, RepertoireDeviation, Review, \
+from app.models import Briefing as BriefingRow, Game, Leak, LineProgress, SavedReport, Quiz, Repertoire, RepertoireDeviation, Review, \
     UncoveredLine, User
 from app.schemas import (
     AnalyzeRequest, LoginRequest, ProfileUpdate, QuizAnswer, RepertoireCreate, ScoutRequest, SignupRequest,
@@ -42,7 +42,7 @@ from app.tools.openings import classify
 from app.tools.pgn_utils import board_from_key, uci_to_san
 from app.tools.recommend import recommend_move
 from app.tools.search import search as search_repertoires
-from app.tools.repertoire import (
+from app.tools.repertoire import (lines, 
     copy_repertoire, delete_repertoire, edit_node, import_lichess_study, import_moves_text, import_pgn,
     load_tree, preview, remove_move, save_tree, tree_to_json,
 )
@@ -71,15 +71,27 @@ def _writable_rep(session: Session, rep_id: int, user: User) -> Repertoire:
     return rep
 
 
-def _rep_summary(r: Repertoire, owner: str | None = None, session: Session | None = None) -> dict:
-    """Card data for a repertoire; with a session it also includes the board preview and lines."""
+def _line_counts(session: Session, rep_id: int, user_id: int | None) -> tuple[int, int]:
+    """(lines in the repertoire, lines this user has learned)."""
+    total = len(lines(load_tree(session, rep_id)))
+    if user_id is None:
+        return total, 0
+    learned = session.scalar(select(func.count()).select_from(LineProgress).where(
+        LineProgress.user_id == user_id, LineProgress.repertoire_id == rep_id, LineProgress.learned.is_(True))) or 0
+    return total, min(learned, total)
+
+
+def _rep_summary(r: Repertoire, owner: str | None = None, session: Session | None = None,
+                 user_id: int | None = None) -> dict:
+    """Card data for a repertoire; with a session it also includes the board preview and line progress."""
     extra = {}
     if session is not None:
         try:
-            extra = {"preview": preview(load_tree(session, r.id))}
+            total, learned = _line_counts(session, r.id, user_id)
+            extra = {"preview": preview(load_tree(session, r.id)), "lines_total": total, "lines_learned": learned}
         except Exception:  # a broken tree must never hide the whole list
-            extra = {"preview": None}
-    return {**extra,"id": r.id, "name": r.name, "color": r.color, "status": r.status, "source": r.source_type,
+            extra = {"preview": None, "lines_total": 0, "lines_learned": 0}
+    return {**extra, "tags": [t for t in (r.tags or "").split(",") if t],"id": r.id, "name": r.name, "color": r.color, "status": r.status, "source": r.source_type,
             "intentional_gambit": r.intentional_gambit, "is_library": r.is_library,
             "description": r.description or "", "copied_from_id": r.copied_from_id, "owner": owner,
             "created_at": r.created_at.isoformat() if r.created_at else None}
@@ -235,7 +247,7 @@ def list_repertoires(q: str = "", user: User = Depends(current_user), session: S
                      ) -> list[dict]:
     reps = session.scalars(select(Repertoire).where(Repertoire.user_id == user.id,
                                                     Repertoire.is_library.is_(False))).all()
-    return [{**_rep_summary(r, session=session), "match": why}
+    return [{**_rep_summary(r, session=session, user_id=user.id), "match": why}
             for r, why in search_repertoires(session, list(reps), q)]
 
 
@@ -252,6 +264,61 @@ class NodeEdit(BaseModel):
     add_alternative: str | None = None
     add_opponent_move: str | None = None
     comment: str | None = None
+
+
+@router.get("/repertoires/{rep_id}/lines")
+def repertoire_lines(rep_id: int, user: User = Depends(current_user), session: Session = Depends(get_session)) -> dict:
+    """Every line of a repertoire with the explanation notes and this user's progress on it."""
+    rep = _readable_rep(session, rep_id, user)
+    tree = load_tree(session, rep_id)
+    progress = {p.line_id: p for p in session.scalars(select(LineProgress).where(
+        LineProgress.user_id == user.id, LineProgress.repertoire_id == rep_id))}
+    out = []
+    for ln in lines(tree, detail=True):
+        p = progress.get(ln["id"])
+        out.append({**ln, "learned": bool(p and p.learned), "attempts": p.attempts if p else 0,
+                    "mistakes": p.mistakes if p else 0})
+    return {"id": rep.id, "name": rep.name, "color": rep.color, "description": rep.description or "",
+            "tags": [t for t in (rep.tags or "").split(",") if t], "is_library": rep.is_library,
+            "lines": out, "learned": sum(1 for x in out if x["learned"]), "total": len(out)}
+
+
+class LineResult(BaseModel):
+    learned: bool = False  # mark the line as learned (only ever turned on here)
+    mistakes: int = 0
+
+
+@router.post("/repertoires/{rep_id}/lines/{line_id}")
+def record_line(rep_id: int, line_id: str, body: LineResult, user: User = Depends(current_user),
+                session: Session = Depends(get_session)) -> dict:
+    """Record one attempt at a line: add the mistakes made, and mark it learned when asked."""
+    _readable_rep(session, rep_id, user)
+    row = session.scalars(select(LineProgress).where(LineProgress.user_id == user.id,
+                                                     LineProgress.repertoire_id == rep_id,
+                                                     LineProgress.line_id == line_id)).first()
+    if row is None:
+        row = LineProgress(user_id=user.id, repertoire_id=rep_id, line_id=line_id, learned=False, attempts=0, mistakes=0)
+        session.add(row)
+    row.attempts += 1
+    row.mistakes += max(0, body.mistakes)
+    row.learned = row.learned or body.learned
+    row.last_at = datetime.now(timezone.utc)
+    session.commit()
+    total, learned = _line_counts(session, rep_id, user.id)
+    return {"line_id": line_id, "learned": row.learned, "attempts": row.attempts, "lines_total": total,
+            "lines_learned": learned}
+
+
+@router.get("/progress/lines")
+def lines_progress(user: User = Depends(current_user), session: Session = Depends(get_session)) -> dict:
+    """Overall counter for the Openings page: lines learned out of all lines in the courses shown."""
+    reps = session.scalars(select(Repertoire).where((Repertoire.user_id == user.id) | Repertoire.is_library.is_(True))).all()
+    total = learned = 0
+    for r in reps:
+        t, l = _line_counts(session, r.id, user.id)
+        total += t
+        learned += l
+    return {"lines_total": total, "lines_learned": learned}
 
 
 @router.patch("/repertoires/{rep_id}/nodes")
@@ -322,7 +389,7 @@ def library(q: str = "", user: User = Depends(current_user), session: Session = 
     owners = {u.id: u.display_name or u.username
               for u in session.scalars(select(User).where(User.id.in_(owner_ids)))} if owner_ids else {}
     mine = {r.copied_from_id for r in session.scalars(select(Repertoire).where(Repertoire.user_id == user.id))}
-    return [{**_rep_summary(r, owners.get(r.user_id), session), "in_my_repertoires": r.id in mine, "match": why}
+    return [{**_rep_summary(r, owners.get(r.user_id), session, user.id), "in_my_repertoires": r.id in mine, "match": why}
             for r, why in search_repertoires(session, list(reps), q)]
 
 

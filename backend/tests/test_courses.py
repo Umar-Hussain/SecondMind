@@ -1,0 +1,70 @@
+"""Opening courses: lines of a repertoire, the stocked library and learned-line tracking."""
+
+import secrets
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import FIXTURES_DIR
+from app.main import app
+from app.tools.library_seed import COURSES, build_course_tree
+from app.tools.repertoire import import_pgn, lines
+
+
+def test_lines_are_paths_to_leaves() -> None:
+    tree = import_pgn((FIXTURES_DIR / "repertoire_black.pgn").read_text(), "black", "Caro")
+    out = lines(tree, detail=True)
+    assert out and all(len(set(l["id"] for l in out)) == len(out) for _ in [0])  # ids are unique
+    first = out[0]
+    assert first["san"][0] == "e4" and first["plies"] == len(first["uci"]) == len(first["san"])
+    assert first["label"]  # the opening name reached by the line
+    assert all(l["uci"] != out[0]["uci"] for l in out[1:])  # no duplicate lines
+
+
+def test_course_tree_follows_the_prefix_and_the_main_line() -> None:
+    tree = build_course_tree("Caro-Kann Defence", "black", "e4 c6")
+    ln = lines(tree, detail=True)
+    assert 1 <= len(ln) <= 60
+    assert all(l["san"][:2] == ["e4", "c6"] for l in ln)  # every line starts with the course moves
+    # the player (Black) has exactly one move at every position: the main line
+    for node in tree.nodes.values():
+        assert len(node.user_moves()) <= 1
+
+
+def test_all_listed_courses_build() -> None:
+    for name, color, prefix, pitch, tags in COURSES:
+        assert pitch and tags
+        tree = build_course_tree(name, color, prefix, 1)
+        assert tree.nodes, name
+
+
+@pytest.fixture(scope="module")
+def api():
+    with TestClient(app) as c:  # starting the app stocks the library
+        yield c
+
+
+def test_library_is_stocked_and_progress_is_tracked(api) -> None:
+    name = "course_" + secrets.token_hex(3)
+    tok = api.post("/auth/signup", json={"username": name, "password": "a-long-password"}).json()["token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    library = api.get("/library", headers=h).json()
+    assert len(library) >= len(COURSES)
+    course = next(r for r in library if r["name"] == "Caro-Kann Defence")
+    assert course["tags"] and course["lines_total"] > 0 and course["lines_learned"] == 0
+
+    data = api.get(f"/repertoires/{course['id']}/lines", headers=h).json()
+    assert data["total"] == course["lines_total"] and data["learned"] == 0
+    first = data["lines"][0]
+    res = api.post(f"/repertoires/{course['id']}/lines/{first['id']}", json={"learned": True, "mistakes": 2}, headers=h).json()
+    assert res["learned"] and res["attempts"] == 1 and res["lines_learned"] == 1
+
+    again = api.get(f"/repertoires/{course['id']}/lines", headers=h).json()
+    assert again["learned"] == 1 and again["lines"][0]["mistakes"] == 2
+    # learned lines stay learned even if a later attempt is not marked
+    api.post(f"/repertoires/{course['id']}/lines/{first['id']}", json={"learned": False, "mistakes": 1}, headers=h)
+    assert api.get(f"/repertoires/{course['id']}/lines", headers=h).json()["learned"] == 1
+    # progress is per user
+    other = api.post("/auth/signup", json={"username": "o_" + secrets.token_hex(3), "password": "a-long-password"}).json()["token"]
+    assert api.get(f"/repertoires/{course['id']}/lines", headers={"Authorization": f"Bearer {other}"}).json()["learned"] == 0
+    assert api.get("/progress/lines", headers=h).json()["lines_learned"] == 1

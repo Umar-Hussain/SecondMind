@@ -55,7 +55,7 @@
 
   /* Type */
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
-  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
 
   /* Aliases kept so older component rules follow the theme */
