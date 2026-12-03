@@ -5,8 +5,8 @@ import { useScrolled } from "./components/motion.jsx";
 import Brand from "./components/Brand.jsx";
 import Auth from "./pages/Auth.jsx";
 import Landing from "./pages/Landing.jsx";
-import Repertoires from "./pages/Repertoires.jsx";
-import Library from "./pages/Library.jsx";
+import Openings from "./pages/Openings.jsx";
+import Course from "./pages/Course.jsx";
 import Workspace from "./pages/Workspace.jsx";
 import Deviations from "./pages/Deviations.jsx";
 import Report from "./pages/Report.jsx";
@@ -17,8 +17,7 @@ import Profile from "./pages/Profile.jsx";
 import Users from "./pages/Users.jsx";
 
 const PAGES = [
-  ["repertoires", "Repertoires"],
-  ["library", "Library"],
+  ["repertoires", "Openings"],
   ["deviations", "Deviations"],
   ["report", "Gap report"],
   ["scout", "Prepare"],
@@ -30,7 +29,8 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(Boolean(getToken()));
   const [page, setPage] = useState("repertoires");
-  const [openRep, setOpenRep] = useState(null); // repertoire id shown in the workspace
+  const [openRep, setOpenRep] = useState(null); // course id shown in the trainer
+  const [editRep, setEditRep] = useState(null); // repertoire id shown in the editor (workspace)
   const [repertoires, setRepertoires] = useState([]);
   const [authMode, setAuthMode] = useState(null); // null = landing page, else "login" / "signup"
   const [menu, setMenu] = useState(false);
@@ -43,7 +43,7 @@ export default function App() {
     api.get("/auth/me").then(setUser).catch(() => setToken(null)).finally(() => setChecking(false));
   }, []);
   useEffect(() => {
-    const onLogout = () => { setUser(null); setOpenRep(null); };
+    const onLogout = () => { setUser(null); setOpenRep(null); setEditRep(null); };
     window.addEventListener("secondmind:logout", onLogout);
     return () => window.removeEventListener("secondmind:logout", onLogout);
   }, []);
@@ -70,6 +70,7 @@ export default function App() {
   function go(id) {
     setPage(id);
     setOpenRep(null);
+    setEditRep(null);
     setMenu(false);
   }
 
@@ -86,7 +87,7 @@ export default function App() {
         <button className="brand-btn" onClick={() => go("repertoires")}><Brand /></button>
         <nav className={menu ? "open" : ""}>
           {[...PAGES, ...(user.role === "admin" ? [["users", "Users"]] : [])].map(([id, label]) => (
-            <button key={id} className={page === id && !openRep ? "active" : ""} onClick={() => go(id)}>{label}</button>
+            <button key={id} className={page === id && !openRep && !editRep ? "active" : ""} onClick={() => go(id)}>{label}</button>
           ))}
           {/* phones: the username button is hidden, so Profile lives in the menu */}
           <button className={`nav-only-mobile ${page === "profile" ? "active" : ""}`} onClick={() => go("profile")}>Profile</button>
@@ -103,14 +104,16 @@ export default function App() {
         </div>
       </header>
       <main>
-        {openRep ? (
-          <Workspace repId={openRep} user={user} onBack={() => { setOpenRep(null); reloadReps(); }}
-            onOpen={(id) => { reloadReps(); setOpenRep(id); }} />
+        {editRep ? (
+          <Workspace repId={editRep} user={user} onBack={() => { setEditRep(null); reloadReps(); }}
+            onOpen={(id) => { reloadReps(); setEditRep(null); setOpenRep(id); }} />
+        ) : openRep ? (
+          <Course repId={openRep} user={user} onBack={() => { setOpenRep(null); reloadReps(); }}
+            onEdit={(id) => setEditRep(id)} onOpen={(id) => { reloadReps(); setOpenRep(id); }} />
         ) : (
           <>
-            {page === "repertoires" && <Repertoires repertoires={repertoires} reload={reloadReps} onOpen={setOpenRep} goLibrary={() => go("library")} />}
-            {page === "library" && <Library user={user} onOpen={setOpenRep} reloadMine={reloadReps} />}
-            {page === "deviations" && <Deviations user={user} setUser={setUser} onOpen={setOpenRep} goLibrary={() => go("library")} analysis={analysis} />}
+            {page === "repertoires" && <Openings user={user} repertoires={repertoires} reload={reloadReps} onOpen={setOpenRep} />}
+            {page === "deviations" && <Deviations user={user} setUser={setUser} onOpen={setOpenRep} goLibrary={() => go("repertoires")} analysis={analysis} />}
             {page === "report" && <Report user={user} analysis={analysis} goDeviations={() => go("deviations")} />}
             {page === "scout" && <Scout user={user} />}
             {page === "train" && <Train user={user} goDeviations={() => go("deviations")} />}

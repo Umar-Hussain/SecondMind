@@ -1,6 +1,12 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
+// Fonts are bundled (no internet needed): Inter, Space Grotesk and JetBrains Mono.
+import "@fontsource-variable/inter";
+import "@fontsource/space-grotesk/500.css";
+import "@fontsource/space-grotesk/600.css";
+import "@fontsource/space-grotesk/700.css";
+import "@fontsource/jetbrains-mono/500.css";
 import "./tokens.css";
 import "./styles.css";
 import "./lichess.css";

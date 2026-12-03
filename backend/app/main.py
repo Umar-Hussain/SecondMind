@@ -35,6 +35,14 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
     with SessionLocal() as session:
         ensure_admin(session)  # admin from ADMIN_USERNAME / ADMIN_PASSWORD, if set
+        try:
+            from app.tools.library_seed import seed_library
+
+            added = seed_library(session)  # ready-made opening courses, built from the ECO tables
+            if added:
+                logger.info("opening library: added %d courses", added)
+        except Exception:  # the app must start even if seeding fails
+            logger.exception("could not seed the opening library")
     yield
     engine.shutdown()  # never leave a Stockfish process behind
 

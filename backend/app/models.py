@@ -92,6 +92,7 @@ class Repertoire(Base):
     is_library: Mapped[bool] = mapped_column(Boolean, default=False)
     description: Mapped[str] = mapped_column(Text, default="")
     copied_from_id: Mapped[int | None] = mapped_column(Integer)  # library repertoire it was copied from
+    tags: Mapped[str] = mapped_column(String(120), default="")  # comma-separated style tags of a library course
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -211,6 +212,22 @@ class OpponentProfile(Base):
     weaknesses_json: Mapped[list] = mapped_column(JSON, default=list)
     games_analyzed: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class LineProgress(Base):
+    """How well one user knows one line of one repertoire (a line = a path to a leaf)."""
+
+    __tablename__ = "line_progress"
+    __table_args__ = (UniqueConstraint("user_id", "repertoire_id", "line_id", name="uq_line_progress"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    repertoire_id: Mapped[int] = mapped_column(ForeignKey("repertoires.id"))
+    line_id: Mapped[str] = mapped_column(String(16))
+    learned: Mapped[bool] = mapped_column(Boolean, default=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    mistakes: Mapped[int] = mapped_column(Integer, default=0)
+    last_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SavedReport(Base):

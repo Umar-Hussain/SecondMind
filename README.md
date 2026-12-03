@@ -162,3 +162,12 @@ provider; see `eval/results/summary.md` section 6.
   *synthetic counts derived from ECO lines* and are labelled `eco-book` wherever they appear.
 
 See [DECISIONS.md](DECISIONS.md) for every assumption.
+
+## Run it on your own computer (one click)
+
+On Windows, double-click the **SecondMind** shortcut on the desktop (it runs `scripts/SecondMind.vbs`).
+It builds the web app if needed, starts the server in the background (FastAPI + Stockfish on
+`http://localhost:8000`) and opens the browser. Everything runs locally and is fast; the internet
+is only used to fetch your Lichess / Chess.com games and for the optional AI explanations. The
+opening library (27 courses) is built from the bundled ECO tables, so it needs no download.
+To stop the server run `scripts/StopSecondMind.ps1`; logs are in `logs/`.

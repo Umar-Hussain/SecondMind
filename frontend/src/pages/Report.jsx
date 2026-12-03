@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useState } from "react";
+import { Chess } from "chess.js";
 import { api } from "../api.js";
 import Board, { arrow } from "../components/Board.jsx";
+import MiniBoard from "../components/MiniBoard.jsx";
+import Brand from "../components/Brand.jsx";
 import PageHero from "../components/PageHero.jsx";
-import { useOnAnalysisDone } from "../analysisJob.js";
 import { ARROW } from "../components/arrowColors.js";
+import { useOnAnalysisDone } from "../analysisJob.js";
 
 const BADGE = { master: "master choice", engine: "engine choice", repertoire: "repertoire move" };
 const KIND = { mistake: "mistake", deviation: "out of book", gambit_deviation: "gambit error", defender_trap: "trap", gambit_note: "gambit note" };
 
-// Gap report: your costliest opening habits, each with the better move and a checked explanation.
-// The report is built in the background after every game fetch and saved, so this page opens
-// instantly; "Rebuild" redoes it in the background (progress shows in the top bar).
+// Gap report in the same style as the Opening Trainer: a grid of cards, one per costly habit,
+// each with a small board (red arrow = your move, green = the better one). Opening a card
+// shows a trainer view: you try to find the better move on the board, the coach tells you
+// whether it is right, and the checked explanation follows. The report is built in the
+// background after every game fetch and saved, so this page opens instantly.
 export default function Report({ analysis, goDeviations }) {
   const [saved, setSaved] = useState(null); // {report, leaks}
-  const [sel, setSel] = useState(0);
+  const [open, setOpen] = useState(null); // index of the opened card
   const [error, setError] = useState(null);
 
   const load = useCallback(() => api.get("/report/saved").then(setSaved).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
-  useOnAnalysisDone(() => { load(); setSel(0); });
+  useOnAnalysisDone(() => { load(); setOpen(null); });
   // Seeing the result here clears the "ready" pill in the top bar.
   useEffect(() => { if (analysis.job?.state === "done") analysis.markSeen(); }, [analysis.job?.state]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -50,7 +55,7 @@ export default function Report({ analysis, goDeviations }) {
               : "No costly opening habits were found in your games. Well played! Fetch more games later to check again."}
           steps={[["Fetch your games", "On the Deviations page (runs in the background)."],
             ["Report builds itself", "Stockfish finds the moves that lose the most, again and again."],
-            ["Learn the fix", "Each leak shows your move in red and the better move in green."]]}>
+            ["Learn the fix", "Each habit becomes a small puzzle: find the better move."]]}>
           {running && <JobBar job={job} />}
           {!running && noGames && <button className="primary big" onClick={goDeviations}>Fetch my games</button>}
           {!running && !noGames && <button className="big outline" onClick={rebuild}>Build the report again</button>}
@@ -60,62 +65,133 @@ export default function Report({ analysis, goDeviations }) {
     );
   }
 
-  const item = items[Math.min(sel, items.length - 1)];
   const aiItems = items.filter((x) => x.generated_by === "llm").length;
+  if (open !== null && items[open]) {
+    return <ReportDetail items={items} index={open} onBack={() => setOpen(null)} onIndex={setOpen} />;
+  }
+
   return (
     <section className="report-page fade-in">
-      <div className="page-head">
+      <header className="op-head">
         <div>
-          <h2>Gap report</h2>
-          <p className="muted small">
+          <h1 className="op-title">Gap report</h1>
+          <p className="op-sub">
             {items.filter((x) => !x.is_gambit_note).length} habits to fix · built {ago(report.built_at)}
             {aiItems ? ` · ${aiItems} explained by AI, fact-checked` : " · explanations from checked templates"}
           </p>
         </div>
         <button onClick={rebuild} disabled={running}>{running ? `Rebuilding… ${job.percent}%` : "Rebuild"}</button>
-      </div>
+      </header>
       {error && <div className="alert">{error}</div>}
-      <div className="rp-grid">
-        <ol className="rp-list">
-          {items.map((l, i) => (
-            <li key={i}>
-              <button className={`rp-item ${i === sel ? "on" : ""}`} onClick={() => setSel(i)}>
-                <span className="rp-rank">{l.is_gambit_note ? "♟" : i + 1}</span>
-                <span className="rp-main">
-                  <b>{l.opening.split(":")[0]}</b>
-                  <span className="muted small">
-                    {l.is_gambit_note ? "gambit note" : <>you play <span className="bad">{l.played_san}</span> · {l.frequency}× · −{(l.eval_loss / 100).toFixed(1)}</>}
-                  </span>
-                </span>
+      <div className="op-grid">
+        {items.map((l, i) => (
+          <article key={i} className="op-card rp-card" onClick={() => setOpen(i)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setOpen(i)}
+            aria-label={`Open ${l.opening}`}>
+            <div className="op-board" aria-hidden="true">
+              <MiniBoard fen={l.position_fen} orientation={l.color} width={150}
+                arrows={[arrow(l.played, ARROW.played), arrow(l.recommended, ARROW.good)].filter(Boolean)} />
+            </div>
+            <div className="op-info">
+              <div className="op-top">
+                <h3 title={l.opening}>{l.opening.split(":")[0]}</h3>
                 <span className={`tag ${l.kind}`}>{KIND[l.kind] || l.kind}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-        <div className="rp-detail">
-          <Board fen={item.position_fen} orientation={item.color} explore={false} max={460} canDrag={() => false}
-            arrows={[arrow(item.played, ARROW.played), arrow(item.recommended, ARROW.good)].filter(Boolean)} />
-          <div className="rp-text">
-            <h3>{item.opening}</h3>
-            {!item.is_gambit_note && (
-              <p className="rp-moves">
-                You play <b className="bad">{item.played_san}</b> → better <b className="good">{item.recommended_san}</b>{" "}
-                {item.recommended_source && <span className="badge">{BADGE[item.recommended_source]}</span>}
-                {item.verified && <span className="badge engine-badge">checked by Stockfish</span>}
-              </p>
-            )}
-            {!item.is_gambit_note && (
-              <p className="muted small">Played {item.frequency} time{item.frequency === 1 ? "" : "s"}, costing about {(item.eval_loss / 100).toFixed(2)} pawns each time.</p>
-            )}
-            <p>{item.explanation}</p>
-            {item.plan && <p className="rp-plan"><b>Plan:</b> {item.plan}</p>}
-            {item.memory_aid && <p className="rp-aid">💡 {item.memory_aid}</p>}
-            {item.citations.length > 0 && (
-              <ul className="cites">{item.citations.map((c) => <li key={c.id}>[{c.id}] {c.title}</li>)}</ul>
-            )}
-            <p className="muted small">{item.generated_by === "llm" ? "Written by AI; every move and source was checked." : "Written from Stockfish's numbers (template)."}</p>
-          </div>
+              </div>
+              {l.is_gambit_note ? (
+                <p className="op-pitch">A gambit you play. Not a mistake: the sacrificed pawn is intended.</p>
+              ) : (
+                <>
+                  <p className="op-youplay">You play as {l.color === "white" ? "White" : "Black"} · {l.frequency}× · costs {(l.eval_loss / 100).toFixed(1)}</p>
+                  <p className="rp-moves">You play <b className="bad">{l.played_san}</b> → better <b className="good">{l.recommended_san}</b></p>
+                  <p className="op-pitch">{l.reason}</p>
+                </>
+              )}
+              <div className="op-progress"><span className="rp-open">{l.is_gambit_note ? "Read the note" : "Find the better move"} <i aria-hidden="true">›</i></span></div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// One habit as a small puzzle: find the better move; the coach explains.
+function ReportDetail({ items, index, onBack, onIndex }) {
+  const item = items[index];
+  const [state, setState] = useState("ask"); // ask | solved | shown
+  const [fen, setFen] = useState(item.position_fen);
+  const [msg, setMsg] = useState(null);
+  const [bad, setBad] = useState(null);
+
+  useEffect(() => { setState(item.recommended && !item.is_gambit_note ? "ask" : "shown"); setFen(item.position_fen); setMsg(null); setBad(null); }, [item]);
+
+  const myColor = item.color === "white" ? "w" : "b";
+  const showFen = bad ? (() => { const g = new Chess(fen); g.move({ from: bad.slice(0, 2), to: bad.slice(2, 4), promotion: bad[4] }); return g.fen(); })() : fen;
+
+  function onMove(m) {
+    if (m.reset || state !== "ask" || bad) return;
+    if (m.uci === item.recommended) {
+      setFen(m.fen);
+      setState("solved");
+      setMsg({ kind: "good", text: `Yes! ${m.san} is the move.` });
+    } else {
+      setBad(m.uci);
+      setTimeout(() => setBad(null), 900);
+      setMsg({ kind: "bad", text: m.uci === item.played ? `${m.san} is exactly the habit that costs you. Try something else.` : `${m.san} is not the move we recommend here. Try again.` });
+    }
+  }
+
+  const revealed = state !== "ask";
+  const arrows = revealed ? [arrow(item.played, ARROW.played), arrow(item.recommended, ARROW.good)].filter(Boolean) : [];
+  return (
+    <section className="course fade-in">
+      <div className="course-top">
+        <button className="leave" onClick={onBack}><span aria-hidden="true">‹</span> Back to the report</button>
+        <div className="course-title"><b>{item.opening.split(":")[0]}</b>
+          <span className="tag">{KIND[item.kind] || item.kind}</span></div>
+        <div className="course-progress" aria-hidden="true"><span style={{ width: `${((index + 1) / items.length) * 100}%` }} /></div>
+        <span className="course-count">{index + 1}/{items.length}</span>
+      </div>
+      <div className="course-body">
+        <div className="course-board">
+          <Board max={600} fen={showFen} orientation={item.color} explore={false} arrows={arrows}
+            highlight={null} onMove={onMove} canDrag={state === "ask" ? (p) => !bad && p[0] === myColor : () => false} />
         </div>
+        <aside className="course-side">
+          <div className="coach-card">
+            <header className="coach-head"><Brand size={26} /><span className="coach-where">Gap report</span></header>
+            <div className="coach-bubble" role="status" aria-live="polite">
+              {state === "ask" ? (
+                <>
+                  <h2>Find the better move</h2>
+                  <p>In {item.frequency} of your games you played <b>{item.played_san}</b> here, which costs about {(item.eval_loss / 100).toFixed(1)} pawns. What would you play instead?</p>
+                  {msg && <p className={`coach-${msg.kind}`}>{msg.text}</p>}
+                </>
+              ) : (
+                <>
+                  {msg && <p className={`coach-${msg.kind}`}>{msg.text}</p>}
+                  {!item.is_gambit_note && (
+                    <p>You play <b className="bad">{item.played_san}</b>, better is <b className="good">{item.recommended_san}</b>{" "}
+                      {item.recommended_source && <span className="badge">{BADGE[item.recommended_source]}</span>}</p>
+                  )}
+                  <p>{item.explanation}</p>
+                  {item.plan && <p className="coach-note"><b>Plan:</b> {item.plan}</p>}
+                  {item.memory_aid && <p className="coach-note">💡 {item.memory_aid}</p>}
+                  <p className="coach-sub">{item.generated_by === "llm" ? "Written by AI; every move and source was checked." : "Written from Stockfish's numbers."}
+                    {item.verified && " Checked by Stockfish."}</p>
+                </>
+              )}
+            </div>
+            <div className="coach-actions">
+              {state === "ask" && <button onClick={() => { setState("shown"); setMsg(null); }}>Show me</button>}
+              <button className="ghost" onClick={() => onIndex(Math.max(0, index - 1))} disabled={index === 0}>‹ Previous</button>
+              <button className="primary" onClick={() => onIndex(index + 1 < items.length ? index + 1 : index)} disabled={index + 1 >= items.length}>Next habit ›</button>
+            </div>
+          </div>
+          {item.citations?.length > 0 && (
+            <div className="lines-card"><h3>Sources</h3>
+              <ul className="cites">{item.citations.map((c) => <li key={c.id}>[{c.id}] {c.title}</li>)}</ul></div>
+          )}
+        </aside>
       </div>
     </section>
   );
