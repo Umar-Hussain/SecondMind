@@ -68,3 +68,27 @@ def test_library_is_stocked_and_progress_is_tracked(api) -> None:
     other = api.post("/auth/signup", json={"username": "o_" + secrets.token_hex(3), "password": "a-long-password"}).json()["token"]
     assert api.get(f"/repertoires/{course['id']}/lines", headers={"Authorization": f"Bearer {other}"}).json()["learned"] == 0
     assert api.get("/progress/lines", headers=h).json()["lines_learned"] == 1
+
+
+def test_course_files_build_trees() -> None:
+    """Courses built from the Lichess database load into valid, credited trees."""
+    import json
+
+    from app.tools.library_seed import COURSE_FILES, tree_from_course_file
+
+    files = [p for p in COURSE_FILES.glob("*.json") if not p.name.startswith("_")]
+    assert len(files) >= 20
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        tree = tree_from_course_file(data)
+        found = lines(tree)
+        assert 1 <= len(found) <= 60, path.name
+        assert all(len(node.user_moves()) <= 1 for node in tree.nodes.values()), path.name  # one player move per position
+        assert all(line["uci"][0] == data["lines"][0][0] for line in found), path.name
+        assert "CC0" in data["source"]
+
+
+def test_library_holds_all_courses(api) -> None:
+    tok = api.post("/auth/signup", json={"username": "lib_" + secrets.token_hex(3), "password": "a-long-password"}).json()["token"]
+    names = {r["name"] for r in api.get("/library", headers={"Authorization": f"Bearer {tok}"}).json()}
+    assert len(names) >= 47 and {"Smith-Morra Gambit", "Sicilian Dragon", "Caro-Kann Defence"} <= names
