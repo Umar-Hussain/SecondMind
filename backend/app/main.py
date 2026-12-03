@@ -88,10 +88,20 @@ def health() -> dict[str, str]:
 # --- Serve the built React app (single-container deployment, e.g. Hugging Face Spaces) ---
 _DIST = ROOT_DIR / "frontend" / "dist"
 if _DIST.exists():
-    app.mount("/assets", StaticFiles(directory=_DIST / "assets"), name="assets")
+    class _HashedAssets(StaticFiles):
+        async def get_response(self, path, scope):  # type: ignore[override]
+            resp = await super().get_response(path, scope)
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            return resp
+
+    app.mount("/assets", _HashedAssets(directory=_DIST / "assets"), name="assets")
     if (_DIST / "stockfish").exists():
         app.mount("/stockfish", StaticFiles(directory=_DIST / "stockfish"), name="stockfish")
 
     @app.get("/", include_in_schema=False)
     def spa_index() -> FileResponse:
-        return FileResponse(_DIST / "index.html")
+        # no-cache: the browser must re-check index.html every time. Without this Chrome keeps an
+        # old copy for a while after the app is rebuilt, so a stale page (and its old JavaScript)
+        # kept running. The JavaScript and CSS files have content hashes in their names, so they
+        # can be cached for good.
+        return FileResponse(_DIST / "index.html", headers={"Cache-Control": "no-cache, must-revalidate"})
