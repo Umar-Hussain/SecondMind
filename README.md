@@ -171,3 +171,17 @@ It builds the web app if needed, starts the server in the background (FastAPI + 
 is only used to fetch your Lichess / Chess.com games and for the optional AI explanations. The
 opening library (27 courses) is built from the bundled ECO tables, so it needs no download.
 To stop the server run `scripts/StopSecondMind.ps1`; logs are in `logs/`.
+
+## Opening library and data credits
+
+The library ships with ready-made courses that need no internet:
+
+* **27 courses** built from the Lichess `chess-openings` tables (CC0, https://github.com/lichess-org/chess-openings):
+  the main line of each opening with the opponent's most common replies (`backend/app/tools/library_seed.py`).
+* **20 more courses** built from the Lichess open database (CC0, https://database.lichess.org) with
+  `scripts/build_explorer_courses.py`: for games of players rated 1600-2200 the opponent's most common
+  replies are kept, and for the player the move with the best real score among commonly played moves,
+  each with a note giving how often it is played and how it scores. The results are stored in
+  `backend/data/courses/*.json`.
+
+Only freely usable data is included; no one's published repertoire books or study commentary are copied.

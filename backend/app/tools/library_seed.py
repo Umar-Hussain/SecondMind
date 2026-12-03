@@ -16,6 +16,7 @@ Seeding is idempotent: a course whose name already exists in the library is skip
 from __future__ import annotations
 
 import csv
+import json
 from collections import defaultdict
 from functools import lru_cache
 
@@ -23,12 +24,14 @@ import chess
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import DATA_DIR
 from app.models import Repertoire
 from app.tools.openings import _eco_files, _pos_key, _table
 from app.tools.pgn_utils import fen_key
 from app.tools.repertoire import Node, RepTree, lines, save_tree
 
 MAX_LINES = 42
+COURSE_FILES = DATA_DIR / "courses"  # extra courses built from the Lichess open database (CC0)
 
 # name, colour the player plays, opening moves, one-line pitch, style tags
 COURSES: list[tuple[str, str, str, str, str]] = [
@@ -143,10 +146,44 @@ def build_course_tree(name: str, color: str, prefix_san: str, branching: int = 3
     return tree
 
 
+def tree_from_course_file(data: dict) -> RepTree:
+    """Tree for a course stored by ``scripts/build_explorer_courses.py``: its lines, and one note
+    (play frequency and score from real games) on each of the player's moves."""
+    mine = chess.WHITE if data["color"] == "white" else chess.BLACK
+    tree = RepTree(color=data["color"], name=data["name"])
+    for line in data["lines"]:
+        board, parent = chess.Board(), None
+        for uci in line:
+            key = fen_key(board)
+            node = tree.nodes.setdefault(key, Node(fen_key=key, parent=parent))
+            if board.turn == mine:
+                node.user_move = node.user_move or uci
+            elif uci not in node.opponent_moves:
+                node.opponent_moves.append(uci)
+            parent = key
+            board.push_uci(uci)
+    for key, note in data.get("notes", {}).items():
+        if key in tree.nodes:
+            tree.nodes[key].comment = note
+    return tree
+
+
 def seed_library(session: Session) -> int:
     """Create the missing courses. Returns how many were added."""
     have = set(session.scalars(select(Repertoire.name).where(Repertoire.is_library.is_(True))))
     added = 0
+    for path in sorted(COURSE_FILES.glob("*.json")) if COURSE_FILES.exists() else []:
+        if path.name.startswith("_"):
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data["name"] in have or not data.get("lines"):
+            continue
+        rep = save_tree(session, None, tree_from_course_file(data), "generated")
+        rep.is_library, rep.tags = True, data.get("tags", "")
+        rep.description = f"{data['description']} (Source: Lichess open database, CC0.)"
+        session.commit()
+        have.add(data["name"])
+        added += 1
     for name, color, prefix, pitch, tags in COURSES:
         if name in have:
             continue

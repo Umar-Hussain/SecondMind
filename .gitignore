@@ -33,3 +33,6 @@ frontend/public/stockfish/
 
 # Local logs
 *.log
+
+# explorer cache used while building courses
+backend/data/courses/_explorer_cache.json
