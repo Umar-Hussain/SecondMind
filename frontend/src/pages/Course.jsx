@@ -192,7 +192,8 @@ export default function Course({ repId, user, onBack, onEdit, onOpen }) {
         <div className="course-board">
           <Board max={600} fen={shownFen} orientation={flipped ? (color === "white" ? "black" : "white") : color} explore={false}
             highlight={highlight} arrows={arrows} onMove={onMove}
-            canDrag={line && mode !== "intro" ? (p) => userTurn && !bad && !done && p[0] === myColor : () => false} />
+            canDrag={line && mode !== "intro" ? (p) => userTurn && !bad && !done && p[0] === myColor : () => false}
+            onLockedClick={mode === "intro" || !line ? () => learn(null) : undefined} />
           <div className="course-board-bar">
             {line ? (
               <div className="course-moves" aria-label="Moves so far">
@@ -221,6 +222,7 @@ export default function Course({ repId, user, onBack, onEdit, onOpen }) {
                   <p>{data.description || `Learn the lines of your ${data.name} repertoire one by one.`}</p>
                   <p className="coach-sub">You play <b>{sideName(color)}</b>. {total} line{total === 1 ? "" : "s"} to learn.
                     {learnedCount ? ` You already know ${learnedCount}.` : ""}</p>
+                  <p className="coach-prompt">Press Learn to start, or just click a piece on the board.</p>
                 </>
               ) : (
                 <>

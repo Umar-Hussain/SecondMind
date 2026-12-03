@@ -9,15 +9,21 @@ const DARK = { backgroundColor: "var(--board-dark)" };
 
 // Interactive board. Moves are validated client-side with chess.js; the parent
 // gets the attempted move. In explore mode the board also keeps its own position
-// so the user can try lines without changing the parent state. canDrag(piece) (piece like "wN")
-// limits which pieces may be picked up, used by practice mode.
+// so the user can try lines without changing the parent state.
+//
+// A piece can be moved by dragging it OR by clicking it and then clicking the target square
+// (the library itself only reports clicks, so click-to-move is done here). The selected piece
+// and the squares it can go to are highlighted.
+//   canDrag(piece)   limits which pieces may be moved (piece like "wN"); used by the trainers;
+//   onLockedClick()  is called when the user clicks a piece while moving is not allowed.
 export default function Board({ fen, orientation = "white", arrows = [], onMove, explore = true, width, highlight,
-                                evaluation, max = 520, canDrag }) {
+                                evaluation, max = 520, canDrag, onLockedClick }) {
   const showBar = evaluation !== undefined; // pass null while the engine is still thinking
   const [position, setPosition] = useState(fen);
   const [size, setSize] = useState(width || 440);
+  const [selected, setSelected] = useState(null); // square of the piece picked up by a click
 
-  useEffect(() => setPosition(fen), [fen]);
+  useEffect(() => { setPosition(fen); setSelected(null); }, [fen]);
   useEffect(() => {
     if (width) return undefined;
     const fit = () => setSize(Math.max(260, Math.min(max, window.innerWidth - (showBar ? 70 : 40), window.innerHeight - 120)));
@@ -26,7 +32,10 @@ export default function Board({ fen, orientation = "white", arrows = [], onMove,
     return () => window.removeEventListener("resize", fit);
   }, [width, max]);
 
-  function onDrop(from, to, piece) {
+  const allowed = (pieceCode) => (canDrag ? canDrag(pieceCode) : true);
+
+  // Plays from -> to if it is legal; returns whether it was played.
+  function tryMove(from, to, piece) {
     const game = new Chess(position);
     let move = null;
     try {
@@ -36,13 +45,44 @@ export default function Board({ fen, orientation = "white", arrows = [], onMove,
       return false; // illegal move: chess.js throws, the piece snaps back
     }
     if (explore) setPosition(game.fen());
+    setSelected(null);
     onMove && onMove({ uci: move.from + move.to + (move.promotion || ""), san: move.san, fen: game.fen(), from: position });
     return true;
   }
 
-  const squareStyles = highlight
-    ? { [highlight.slice(0, 2)]: { background: "rgba(var(--accent-rgb), .36)" }, [highlight.slice(2, 4)]: { background: "rgba(var(--accent-rgb), .36)" } }
-    : {};
+  function onSquareClick(square, piece) {
+    const game = new Chess(position);
+    const here = game.get(square);
+    const code = here ? `${here.color}${here.type.toUpperCase()}` : null;
+    if (selected && selected !== square) {
+      const mine = game.get(selected);
+      if (mine && tryMove(selected, square, `${mine.color}${mine.type.toUpperCase()}`)) return;
+    }
+    if (here && here.color === game.turn()) {
+      if (!allowed(code)) { onLockedClick && onLockedClick(); setSelected(null); return; }
+      setSelected(selected === square ? null : square);
+    } else {
+      setSelected(null);
+      if (here && onLockedClick && !allowed(code)) onLockedClick();
+    }
+  }
+
+  const squareStyles = {};
+  if (highlight) {
+    squareStyles[highlight.slice(0, 2)] = { background: "rgba(var(--accent-rgb), .36)" };
+    squareStyles[highlight.slice(2, 4)] = { background: "rgba(var(--accent-rgb), .36)" };
+  }
+  if (selected) {
+    squareStyles[selected] = { background: "rgba(var(--accent-rgb), .55)" };
+    try {
+      for (const m of new Chess(position).moves({ square: selected, verbose: true })) {
+        const capture = Boolean(m.captured);
+        squareStyles[m.to] = capture
+          ? { background: "radial-gradient(circle, transparent 58%, rgba(var(--accent-rgb), .6) 60%)" }
+          : { background: "radial-gradient(circle, rgba(var(--accent-rgb), .6) 20%, transparent 23%)" };
+      }
+    } catch { /* ignore: an odd position just shows no dots */ }
+  }
 
   return (
     <div className="board">
@@ -50,7 +90,9 @@ export default function Board({ fen, orientation = "white", arrows = [], onMove,
       {showBar && <EvalBar evaluation={evaluation} orientation={orientation} height={width || size} />}
       <Chessboard
         position={position}
-        onPieceDrop={onDrop}
+        onPieceDrop={(from, to, piece) => tryMove(from, to, piece)}
+        onSquareClick={onSquareClick}
+        onPieceDragBegin={(piece, square) => setSelected(null)}
         isDraggablePiece={canDrag ? ({ piece }) => canDrag(piece) : undefined}
         boardOrientation={orientation}
         boardWidth={width || size}
