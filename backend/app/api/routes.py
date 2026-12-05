@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import re
+
 import chess
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import PlainTextResponse
@@ -40,9 +42,10 @@ from app.tools import deviations, engine, masters, quiz, srs
 from app.tools.annotate import annotate
 from app.tools.openings import classify
 from app.tools.pgn_utils import board_from_key, uci_to_san
+from app.tools.pgn_input import default_name, friendly_issue, main_line, split_input, study_text
 from app.tools.recommend import recommend_move
 from app.tools.search import search as search_repertoires
-from app.tools.repertoire import (lines, 
+from app.tools.repertoire import (detect_color_info, lines, 
     copy_repertoire, delete_repertoire, edit_node, import_lichess_study, import_moves_text, import_pgn,
     load_tree, preview, remove_move, save_tree, tree_to_json,
 )
@@ -95,6 +98,11 @@ def _rep_summary(r: Repertoire, owner: str | None = None, session: Session | Non
             "intentional_gambit": r.intentional_gambit, "is_library": r.is_library,
             "description": r.description or "", "copied_from_id": r.copied_from_id, "owner": owner,
             "created_at": r.created_at.isoformat() if r.created_at else None}
+
+
+def fen_key_of(fen: str) -> str:
+    """First four fields of a FEN: the position without the move counters."""
+    return " ".join(fen.split()[:4])
 
 
 # --- Accounts -------------------------------------------------------------------------
@@ -190,37 +198,41 @@ def admin_reset_password(user_id: int, body: PasswordReset, admin: User = Depend
 def _save_rep(session: Session, owner_id: int, name: str, color: str, pgn: str | None, moves_text: str | None,
               study_url: str | None, intentional_gambit: bool, library: bool = False, description: str = "") -> dict:
     if color not in ("white", "black", "auto"):
-        raise HTTPException(422, "color must be white, black or auto")
-    if study_url and not pgn:
-        from app.tools.lichess import export_study_pgn
-
-        pgn, study_url = export_study_pgn(study_url), None
+        raise HTTPException(422, "Choose White or Black as the side you play.")
+    # One text, whatever the user gave: a file, pasted moves or a study link. A PGN that merely
+    # mentions a study link in its header is still a PGN (this used to be sent to Lichess and fail).
+    text, study = split_input(pgn, moves_text, study_url)
+    source = "pgn"
+    if study:
+        text, source = study_text(study), "study"
+    if not text:
+        raise HTTPException(422, "Paste your moves or a Lichess study link, or choose a PGN file.")
+    certain = color != "auto"
     if color == "auto":
-        from app.tools.repertoire import detect_color
-
-        color = detect_color(pgn) if pgn else "white"
-    if not name.strip() and pgn:
-        # Use the study / event name from the file when the user left the name empty.
-        import re as _re
-
-        found = {k: v for k, v in _re.findall(r'\[(StudyName|Event)\s+"([^"]+)"\]', pgn)}
-        title = found.get("StudyName") or found.get("Event", "").split(":")[0]  # study name first
-        name = title.strip() or f"{color.capitalize()} repertoire"
-    name = (name.strip() or f"{color.capitalize()} repertoire")[:120]
-    if pgn:
-        tree, source = import_pgn(pgn, color, name), "pgn"
-    elif moves_text:
-        tree, source = import_moves_text(moves_text, color, name), "text"
-    elif study_url:
-        tree, source = import_lichess_study(study_url, color, name), "study"
-    else:
-        raise HTTPException(422, "provide pgn, moves_text or study_url")
-    issues = [{"level": i.level, "location": i.location, "message": i.message} for i in tree.issues]
+        probe = import_pgn(text, "white")  # only to see whether there is anything to import
+        if any(n.user_move or n.opponent_moves for n in probe.nodes.values()):
+            color, certain = detect_color_info(text)
+        else:
+            color, certain = "white", True  # nothing to ask about: the report below explains why
+    if not certain:
+        # A plain list of moves does not say which side it is for: ask instead of guessing.
+        return {"id": None, "saved": False, "needs_color": True, "issues": [{
+            "level": "info", "location": "file",
+            "message": "Which side do you play? These moves do not say. Choose White or Black above and press Import again."}]}
+    if not name.strip():
+        # the study / event name from the file when the user left the name empty
+        found = {k: v for k, v in re.findall(r'\[(StudyName|Event)\s+"([^"]+)"\]', text)}
+        title = (found.get("StudyName") or found.get("Event", "").split(":")[0]).strip()
+        name = title if title and title not in ("?", "Live Chess") else ""
+    tree = import_pgn(text, color, name[:120])
+    if not name.strip():
+        tree.name = default_name(main_line(tree), color)  # e.g. "Caro-Kann Defense (Black)"
+    issues = [{"level": i.level, "location": i.location, "message": friendly_issue(i.message)} for i in tree.issues]
     if not any(n.user_move or n.opponent_moves for n in tree.nodes.values()):
-        # Nothing usable at all: report why instead of saving an empty repertoire.
+        # Nothing usable at all: say why instead of saving an empty repertoire.
         return {"id": None, "saved": False, "issues": issues or [
-            {"level": "error", "location": "file", "message": "no moves found"}]}
-    rep = save_tree(session, owner_id, tree, source, pgn or moves_text or "", intentional_gambit)
+            {"level": "error", "location": "file", "message": "No chess moves were found in that text."}]}
+    rep = save_tree(session, owner_id, tree, source, text, intentional_gambit)
     rep.is_library, rep.description = library, description
     session.commit()
     return {"id": rep.id, "saved": True, "issues": issues, "nodes": len(tree.nodes), "color": color,
@@ -482,7 +494,63 @@ def saved_report(user: User = Depends(current_user), session: Session = Depends(
     """The report built by the last background analysis (instant), plus how many leaks exist."""
     row = session.scalars(select(SavedReport).where(SavedReport.user_id == user.id)).first()
     n_leaks = session.scalar(select(func.count()).select_from(Leak).where(Leak.user_id == user.id)) or 0
-    return {"report": row.content_json if row else None, "leaks": n_leaks}
+    report_json = row.content_json if row else None
+    if report_json:
+        report_json = {**report_json, "leaks": _with_context(session, user, report_json.get("leaks", []))}
+    return {"report": report_json, "leaks": n_leaks}
+
+
+def _numbered(moves_san: list[str], first_ply: int = 0) -> str:
+    """["e4","e5","Nf3"] -> "1.e4 e5 2.Nf3" (black's first move: "1...e5")."""
+    out = []
+    for i, san in enumerate(moves_san, start=first_ply):
+        if i % 2 == 0:
+            out.append(f"{i // 2 + 1}.{san}")
+        else:
+            out.append(f"{i // 2 + 1}...{san}" if not out else san)
+    return " ".join(out)
+
+
+def _with_context(session: Session, user: User, items: list[dict]) -> list[dict]:
+    """Add to each weak spot what a player needs to understand it:
+
+    * ``line``: the moves played from the start of a real game of theirs up to the position;
+    * ``repertoire_moves``: what each of their own repertoires plays at this position.
+    """
+    reps = list(session.scalars(select(Repertoire).where(Repertoire.user_id == user.id, Repertoire.status == "active")))
+    trees = {r.id: load_tree(session, r.id) for r in reps}
+    out = []
+    for item in items:
+        extra: dict = {"line": "", "repertoire_moves": []}
+        key = fen_key_of(item["position_fen"])
+        leak = session.scalars(select(Leak).where(Leak.user_id == user.id, Leak.fen_before == item["position_fen"],
+                                                  Leak.played_move == item["played"])).first()
+        if leak is not None:
+            for gid in leak.game_ids_json or []:
+                game = session.scalars(select(Game).where(Game.user_id == user.id, Game.external_id == str(gid))).first()
+                if game is None or len(game.moves_uci) < leak.ply:
+                    continue
+                board, sans = chess.Board(), []
+                try:
+                    for uci in game.moves_uci[: leak.ply - 1]:
+                        mv = chess.Move.from_uci(uci)
+                        sans.append(board.san(mv))
+                        board.push(mv)
+                except ValueError:
+                    continue
+                if fen_key_of(board.fen()) == key:  # the game really reached this position
+                    extra["line"] = _numbered(sans)
+                    extra["played_in"] = {"source": game.source, "url": game.url}
+                    break
+        for r in reps:
+            if r.color != item["color"]:
+                continue
+            node = trees[r.id].nodes.get(key)
+            if node and node.user_moves():
+                extra["repertoire_moves"].append({"name": r.name, "id": r.id,
+                                                  "moves": [uci_to_san(item["position_fen"], m) for m in node.user_moves()]})
+        out.append({**item, **extra})
+    return out
 
 
 @router.post("/report/rebuild")
@@ -698,7 +766,7 @@ def answer_quiz(quiz_id: int, body: QuizAnswer, user: User = Depends(current_use
     review = srs.grade_review(session, quiz_id, user.id, 5 if correct else 1)
     return {"correct": correct, "correct_move": q.correct_move_uci,
             "correct_san": uci_to_san(q.fen, q.correct_move_uci), "accepted": q.accepted_moves_json,
-            "explanation": q.explanation, "next_due": review.due_at.isoformat(), "interval_days": review.interval_days}
+            "explanation": quiz.display_explanation(q), "next_due": review.due_at.isoformat(), "interval_days": review.interval_days}
 
 
 @router.get("/progress")

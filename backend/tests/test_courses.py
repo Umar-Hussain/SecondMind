@@ -92,3 +92,31 @@ def test_library_holds_all_courses(api) -> None:
     tok = api.post("/auth/signup", json={"username": "lib_" + secrets.token_hex(3), "password": "a-long-password"}).json()["token"]
     names = {r["name"] for r in api.get("/library", headers={"Authorization": f"Bearer {tok}"}).json()}
     assert len(names) >= 47 and {"Smith-Morra Gambit", "Sicilian Dragon", "Caro-Kann Defence"} <= names
+
+
+def test_weak_spots_show_the_moves_so_far_and_what_the_repertoire_plays(api, require_engine) -> None:
+    """Each saved weak spot carries the real game moves leading to it and the repertoire's own move."""
+    from pathlib import Path
+
+    from app.config import FIXTURES_DIR
+    from app.db import SessionLocal
+    from app.models import User
+    from app.services import analysis_jobs
+    from sqlalchemy import select
+
+    name = "ctx_" + secrets.token_hex(3)
+    tok = api.post("/auth/signup", json={"username": name, "password": "a-long-password"}).json()["token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    api.patch("/auth/me", json={"lichess_username": "demo_player"}, headers=h)
+    pgn = (FIXTURES_DIR / "repertoire_white.pgn").read_text()
+    assert api.post("/repertoires", json={"name": "e4", "color": "white", "pgn": pgn}, headers=h).json()["saved"]
+    assert api.post("/analyze?depth=8", json={"max_games": 60}, headers=h).status_code == 200
+    with SessionLocal() as s:
+        uid = s.scalars(select(User.id).where(User.username == name)).one()
+        analysis_jobs.build_and_save_report(s, uid)
+    items = api.get("/report/saved", headers=h).json()["report"]["leaks"]
+    ruy = next(i for i in items if i["played_san"] == "Nxe5")
+    assert ruy["line"].startswith("1.e4 e5 2.Nf3 Nc6 3.")  # the real game moves up to the mistake
+    assert ruy["line"].split()[-1] != "Nxe5"  # the line ends before the move that was played
+    with_rep = [i for i in items if i["repertoire_moves"]]
+    assert with_rep and with_rep[0]["repertoire_moves"][0]["moves"]

@@ -5,13 +5,15 @@ import Board, { arrow } from "../components/Board.jsx";
 import MiniBoard from "../components/MiniBoard.jsx";
 import Brand from "../components/Brand.jsx";
 import PageHero from "../components/PageHero.jsx";
+import PageIntro from "../components/PageIntro.jsx";
+import MoveFacts from "../components/MoveFacts.jsx";
 import { ARROW } from "../components/arrowColors.js";
 import { useOnAnalysisDone } from "../analysisJob.js";
 
 const BADGE = { master: "master choice", engine: "engine choice", repertoire: "repertoire move" };
 const KIND = { mistake: "mistake", deviation: "out of book", gambit_deviation: "gambit error", defender_trap: "trap", gambit_note: "gambit note" };
 
-// Gap report in the same style as the Opening Trainer: a grid of cards, one per costly habit,
+// Weak Spots (the gap between the moves you play and the moves you should play) in the same style as the Opening Trainer: a grid of cards, one per costly habit,
 // each with a small board (red arrow = your move, green = the better one). Opening a card
 // shows a trainer view: you try to find the better move on the board, the coach tells you
 // whether it is right, and the checked explanation follows. The report is built in the
@@ -46,16 +48,16 @@ export default function Report({ analysis, goDeviations }) {
     const noGames = !saved.leaks;
     return (
       <section>
-        <PageHero title="Gap report" fen="rnbqkb1r/pppp1ppp/5n2/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3"
+        <PageHero title="Weak Spots" fen="rnbqkb1r/pppp1ppp/5n2/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3"
           arrows={[["d1", "f3", ARROW.played], ["d2", "d3", ARROW.good]]}
           text={running
             ? "Your report is being prepared in the background. You can use other pages meanwhile; it appears here when it is ready."
             : noGames
-              ? "Your costliest opening habits, ranked by how often they happen and how much they cost, with the move to play instead. Fetch your games first: the report is then built automatically."
+              ? "The opening moves you keep getting wrong, ranked by how much they cost you, with the move to play instead. Fetch your games first on the Game Check page: this list is then built automatically."
               : "No costly opening habits were found in your games. Well played! Fetch more games later to check again."}
-          steps={[["Fetch your games", "On the Deviations page (runs in the background)."],
-            ["Report builds itself", "Stockfish finds the moves that lose the most, again and again."],
-            ["Learn the fix", "Each habit becomes a small puzzle: find the better move."]]}>
+          steps={[["Fetch your games", "On the Game Check page (runs in the background)."],
+            ["The list builds itself", "Stockfish finds the moves that lose the most, again and again."],
+            ["Learn the fix", "Each weak spot becomes a small puzzle: find the better move."]]}>
           {running && <JobBar job={job} />}
           {!running && noGames && <button className="primary big" onClick={goDeviations}>Fetch my games</button>}
           {!running && !noGames && <button className="big outline" onClick={rebuild}>Build the report again</button>}
@@ -74,14 +76,22 @@ export default function Report({ analysis, goDeviations }) {
     <section className="report-page fade-in">
       <header className="op-head">
         <div>
-          <h1 className="op-title">Gap report</h1>
+          <h1 className="op-title">Weak Spots</h1>
           <p className="op-sub">
-            {items.filter((x) => !x.is_gambit_note).length} habits to fix · built {ago(report.built_at)}
+            {items.filter((x) => !x.is_gambit_note).length} weak spots · updated {ago(report.built_at)}
             {aiItems ? ` · ${aiItems} explained by AI, fact-checked` : " · explanations from checked templates"}
           </p>
         </div>
         <button onClick={rebuild} disabled={running}>{running ? `Rebuilding… ${job.percent}%` : "Rebuild"}</button>
       </header>
+      <PageIntro id="weakspots" name="a weak spot"
+        terms={[["Weak spot", "A position where you keep playing a move that loses ground. The list is ordered by how much each one has cost you."],
+          ["Moves so far", "The moves of one of your own games that led to that position."],
+          ["Your repertoire", "The moves you have decided to play. If your repertoire has a move here, it is shown next to the one you played."],
+          ["Pawns", "How much the move loses. 1.0 means about one pawn of advantage."]]}>
+        These are the moments in your own games where you chose a move that Stockfish and the opening books say is worse than another one.
+        Open one to see the position, what you played, what your repertoire plays, and what to play instead.
+      </PageIntro>
       {error && <div className="alert">{error}</div>}
       <div className="op-grid">
         {items.map((l, i) => (
@@ -100,12 +110,12 @@ export default function Report({ analysis, goDeviations }) {
                 <p className="op-pitch">A gambit you play. Not a mistake: the sacrificed pawn is intended.</p>
               ) : (
                 <>
-                  <p className="op-youplay">You play as {l.color === "white" ? "White" : "Black"} · {l.frequency}× · costs {(l.eval_loss / 100).toFixed(1)}</p>
-                  <p className="rp-moves">You play <b className="bad">{l.played_san}</b> → better <b className="good">{l.recommended_san}</b></p>
-                  <p className="op-pitch">{l.reason}</p>
+                  <p className="op-youplay">You play as {l.color === "white" ? "White" : "Black"} · {l.frequency} game{l.frequency === 1 ? "" : "s"} · loses {(l.eval_loss / 100).toFixed(1)} pawns</p>
+                  {l.line && <p className="rp-line" title={l.line}>After <code>{l.line}</code></p>}
+                  <p className="rp-moves">You played <b className="bad">{l.played_san}</b>{l.repertoire_moves?.length > 0 && <> · repertoire <b className="rep">{l.repertoire_moves[0].moves.join("/")}</b></>} · instead <b className="good">{l.recommended_san}</b></p>
                 </>
               )}
-              <div className="op-progress"><span className="rp-open">{l.is_gambit_note ? "Read the note" : "Find the better move"} <i aria-hidden="true">›</i></span></div>
+              <div className="op-progress"><span className="rp-open">{l.is_gambit_note ? "Read the note" : "Try to find the better move"} <i aria-hidden="true">›</i></span></div>
             </div>
           </article>
         ))}
@@ -145,7 +155,7 @@ function ReportDetail({ items, index, onBack, onIndex }) {
   return (
     <section className="course fade-in">
       <div className="course-top">
-        <button className="leave" onClick={onBack}><span aria-hidden="true">‹</span> Back to the report</button>
+        <button className="leave" onClick={onBack}><span aria-hidden="true">‹</span> All weak spots</button>
         <div className="course-title"><b>{item.opening.split(":")[0]}</b>
           <span className="tag">{KIND[item.kind] || item.kind}</span></div>
         <div className="course-progress" aria-hidden="true"><span style={{ width: `${((index + 1) / items.length) * 100}%` }} /></div>
@@ -158,20 +168,23 @@ function ReportDetail({ items, index, onBack, onIndex }) {
         </div>
         <aside className="course-side">
           <div className="coach-card">
-            <header className="coach-head"><Brand size={26} /><span className="coach-where">Gap report</span></header>
+            <header className="coach-head"><Brand size={26} /><span className="coach-where">Weak spot</span></header>
             <div className="coach-bubble" role="status" aria-live="polite">
               {state === "ask" ? (
                 <>
                   <h2>Find the better move</h2>
-                  <p>In {item.frequency} of your games you played <b>{item.played_san}</b> here, which costs about {(item.eval_loss / 100).toFixed(1)} pawns. What would you play instead?</p>
+                  <p>In {item.frequency} of your games you played <b>{item.played_san}</b> here, which loses about {(item.eval_loss / 100).toFixed(1)} pawns. What would you play instead?</p>
+                  {item.line && <p className="coach-note">The moves so far: {item.line}</p>}
                   {msg && <p className={`coach-${msg.kind}`}>{msg.text}</p>}
                 </>
               ) : (
                 <>
                   {msg && <p className={`coach-${msg.kind}`}>{msg.text}</p>}
                   {!item.is_gambit_note && (
-                    <p>You play <b className="bad">{item.played_san}</b>, better is <b className="good">{item.recommended_san}</b>{" "}
-                      {item.recommended_source && <span className="badge">{BADGE[item.recommended_source]}</span>}</p>
+                    <MoveFacts line={item.line} played={item.played_san}
+                      playedNote={`${item.frequency} game${item.frequency === 1 ? "" : "s"}, loses ${(item.eval_loss / 100).toFixed(1)} pawns each time`}
+                      repertoire={item.repertoire_moves || []} note="none of your repertoires covers this position"
+                      better={item.recommended_san} betterNote={item.recommended_source ? BADGE[item.recommended_source] : ""} />
                   )}
                   <p>{item.explanation}</p>
                   {item.plan && <p className="coach-note"><b>Plan:</b> {item.plan}</p>}

@@ -13,6 +13,8 @@
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass
 
 import chess
@@ -137,6 +139,15 @@ def display_question(q: Quiz) -> str:
             who = to_move.capitalize()
             return f"{gdef.name}: your opponent has played the gambit. {who} to move: what is the best reply?"
     return q.question
+
+
+_OLD_BOOK_COUNT = re.compile(r"played in \d+% of \d+ master games \(eco-book\)")
+
+
+def display_explanation(q: Quiz) -> str:
+    """The stored explanation, with the wording of old drills fixed: counts taken from the opening
+    book are not real games, so they are described as a book move (new drills already say so)."""
+    return _OLD_BOOK_COUNT.sub("the main book move here", q.explanation or "")
 
 
 def check_answer(quiz: Quiz, move_uci: str) -> bool:

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api.js";
 import MiniBoard from "../components/MiniBoard.jsx";
+import PageIntro from "../components/PageIntro.jsx";
 import { ImportForm } from "./Repertoires.jsx";
 
 // Opening Trainer: one grid with every course the player can learn, in the style of an opening
@@ -63,6 +64,14 @@ export default function Openings({ user, repertoires, reload, onOpen }) {
         </div>
       </header>
 
+      <PageIntro id="openings" name="the Opening Trainer"
+        terms={[["Course", "One opening, ready to learn: the moves you play and the replies to expect. Library courses are ready-made; yours are the ones you import."],
+          ["Line", "One sequence of moves from the start of the game to where the course ends. A course is made of several lines."],
+          ["Learn", "Play through a line with arrows and short explanations. A finished line counts as learned."],
+          ["Practice", "Play the lines you learned again, without arrows, with hints if you get stuck."]]}>
+        Pick an opening and the trainer plays your opponent's moves while you play yours. Every line you finish is counted, so you always
+        see how much of an opening you know.
+      </PageIntro>
       <div className="op-bar">
         <div className="op-search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
@@ -87,7 +96,7 @@ export default function Openings({ user, repertoires, reload, onOpen }) {
           onSaved={async (id) => { await reload(); loadLibrary(); setImporting(false); onOpen(id); }} />
       )}
       {sort === "progress" && !all.some((r) => r.lines_learned) && !query && (
-        <p className="muted small op-hint">Nothing trained yet, so courses stay in A to Z order. Train one and it moves to the top.</p>
+        <p className="muted small op-hint">Nothing learned yet, so courses stay in A to Z order. Learn one and it moves to the top.</p>
       )}
 
       {library === null && <p className="muted">Loading…</p>}

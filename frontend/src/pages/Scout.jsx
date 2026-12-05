@@ -184,7 +184,7 @@ export default function Scout() {
   if (!data) {
     return (
       <section>
-        <PageHero title="Prepare for an opponent" fen="r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
+        <PageHero title="Scout an opponent" fen="r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
           arrows={[["f1", "b5", ARROW.good], ["f1", "c4", ARROW.engine]]}
           text="Type your next opponent's username. You will see the openings they really play, where they go wrong, and what you should play against them."
           steps={[["Load their games", "Up to 200 recent games from Lichess or Chess.com."],
@@ -201,7 +201,7 @@ export default function Scout() {
     <section>
       <div className="page-head">
         <div>
-          <h2>Prepare for an opponent</h2>
+          <h2>Scout an opponent</h2>
           <p className="muted">Load their games, walk through what they play on the board, and see what to play against it.</p>
         </div>
       </div>
@@ -339,7 +339,7 @@ export default function Scout() {
               {profileState === "done" && mainLines.length === 0 && <li className="muted small">No line repeated twice.</li>}
             </ul>
 
-            <div className="panel-title spaced">Prepared lines</div>
+            <div className="panel-title spaced">Lines from your repertoire</div>
             {briefingState === "idle" && <button onClick={loadBriefing}>Build extra lines for this opponent</button>}
             {briefingState === "loading" && <p className="muted small">Preparing lines with Stockfish…</p>}
             {briefing && (

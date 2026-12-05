@@ -197,6 +197,28 @@ def detect_color(pgn_text: str) -> str:
     return "white"
 
 
+def detect_color_info(pgn_text: str) -> tuple[str, bool]:
+    """(colour, certain). Certain when the file says so (Lichess "Orientation") or when only one
+    reading makes sense: a real repertoire branches on the opponent's moves, so a file that
+    branches only on one side's moves belongs to the other side. A plain list of moves with no
+    branching cannot be told apart, so the caller should ask the user."""
+    found = re.findall(r'\[Orientation\s+"(white|black)"\]', pgn_text, flags=re.I)
+    if found:
+        return max(("white", "black"), key=lambda c: sum(f.lower() == c for f in found)), True
+    wrong = lambda t: any("looks like" in i.message for i in t.issues)  # noqa: E731
+    as_white, as_black = import_pgn(pgn_text, "white"), import_pgn(pgn_text, "black")
+    if wrong(as_white) != wrong(as_black):
+        return ("black" if wrong(as_white) else "white"), True
+    # branching on exactly one side's moves is evidence too
+    def branching(tree: RepTree, mine: bool) -> int:
+        return sum(1 for n in tree.nodes.values() if (len(n.user_moves()) > 1 if mine else len(n.opponent_moves) > 1))
+    if branching(as_white, False) and not branching(as_white, True):
+        return "white", True
+    if branching(as_black, False) and not branching(as_black, True):
+        return "black", True
+    return "white", False
+
+
 def _check_color(tree: RepTree) -> None:
     """Flag a repertoire whose moves look like they belong to the other color.
 

@@ -20,7 +20,7 @@ const OPENINGS = ["Caro-Kann", "Sicilian Najdorf", "Ruy Lopez", "Queen's Gambit"
 const STEPS = [
   ["Import your repertoire", "Upload a PGN or Lichess study, or start from a ready-made repertoire in the library."],
   ["Connect your games", "Add your Lichess or Chess.com name. It runs in the background. No password, ever."],
-  ["Fix what costs you", "See your move next to your repertoire, practise the lines, and train your weak spots."],
+  ["Fix what costs you", "See your move next to your repertoire, practise the lines, and drill your weak spots."],
 ];
 
 // Inline icons (lucide-style strokes) so no icon font or emoji is needed.
@@ -147,7 +147,7 @@ export default function Landing({ onAuth }) {
           <div className="bento" ref={bento}>
             <article className="spotlight bento-card b-wide reveal">
               <span className="bc-icon"><Icon name="target" /></span>
-              <h3>Find your leaks</h3>
+              <h3>Find your weak spots</h3>
               <p>See every opening you actually play, and the exact move where each game left your repertoire, ranked by how many games it cost you.</p>
               <div className="bc-demo">
                 <div className="bc-row"><span>Italian Game</span><span className="tag bad">4 to fix</span></div>
@@ -162,13 +162,13 @@ export default function Landing({ onAuth }) {
             </article>
             <article className="spotlight bento-card reveal">
               <span className="bc-icon"><Icon name="scope" /></span>
-              <h3>Prepare for anyone</h3>
+              <h3>Scout any opponent</h3>
               <p>Type your next opponent's name. See what they play and how to beat it, as arrows on the board.</p>
             </article>
             <article className="spotlight bento-card reveal" data-delay="1">
               <span className="bc-icon"><Icon name="repeat" /></span>
-              <h3>Train what matters</h3>
-              <p>Quizzes from your own mistakes, repeated just before you would forget them.</p>
+              <h3>Drill what matters</h3>
+              <p>Short puzzles from your own mistakes, repeated just before you would forget them.</p>
             </article>
             <article className="spotlight bento-card reveal" data-delay="2">
               <span className="bc-icon"><Icon name="shield" /></span>
