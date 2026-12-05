@@ -3,11 +3,13 @@ import { Chess } from "chess.js";
 import { api, fenKey } from "../api.js";
 import Board, { arrow } from "../components/Board.jsx";
 import PageHero from "../components/PageHero.jsx";
+import PageIntro from "../components/PageIntro.jsx";
+import MoveFacts from "../components/MoveFacts.jsx";
 import CompareView from "../components/CompareView.jsx";
 import { useOnAnalysisDone } from "../analysisJob.js";
 import { ARROW } from "../components/arrowColors.js";
 
-// Deviations page as a guided flow:
+// Game Check (it compares your real games with your repertoire) as a guided flow:
 //   1. link a Lichess and/or Chess.com username (public names only, never a password);
 //   2. fetch the games and check them against every repertoire (a background job: the user
 //      can leave the page, the top bar shows progress, this page reloads when it finishes);
@@ -60,13 +62,42 @@ export default function Deviations({ user, setUser, onOpen, goLibrary, analysis 
     }
   }
 
+  const [added, setAdded] = useState({}); // missing moves added from the panel above the list
+
+  async function addMissing(o, e) {
+    try {
+      await api.patch(`/repertoires/${e.repertoire_id}/nodes`, { fen_key: e.fen_key, add_opponent_move: e.played });
+      await api.patch(`/repertoires/${e.repertoire_id}/nodes`, { fen_key: keyAfter(e.fen, e.played), user_move: e.suggested_reply });
+      setAdded((a) => ({ ...a, [e.fen + e.played]: true }));
+      loadOverview();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+  function showExit(o, e) {
+    setColour("all");
+    const idx = (overview?.openings || []).indexOf(o);
+    setSel(idx);
+    setExitIdx(Math.max(0, o.exits.indexOf(e)));
+    setTimeout(() => document.querySelector(".dev-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  }
+
   const step = !linked ? 1 : !overview?.games ? 2 : 3;
   const openings = (overview?.openings || []).filter((o) => colour === "all" || o.color === colour);
   const opening = sel !== null ? openings[sel] : null;
 
   return (
     <section className="dev-page fade-in">
-      <h2>Your openings vs your repertoire</h2>
+      <h2>Game Check</h2>
+      <PageIntro id="gamecheck" name="Game Check"
+        terms={[["Repertoire", "The openings you have decided to play: your own moves and the replies you prepared."],
+          ["Left your repertoire", "In a game you played a move your repertoire does not contain. This is where the game stopped following your preparation."],
+          ["Missing move", "Your opponent played a move your repertoire has no answer to yet. It is not your mistake: it is a gap to fill."],
+          ["Book move", "A move that is part of normal opening theory or of your repertoire."]]}>
+        Game Check goes through the games you really played, finds the openings you chose, and compares every game with your repertoire.
+        For each opening it shows the exact move where you stopped following your repertoire, what you played, what your repertoire says,
+        and what Stockfish suggests instead.
+      </PageIntro>
       <ol className="dev-steps" aria-label="Steps">
         {["Link your account", "Fetch your games", "See what to fix"].map((t, i) => (
           <li key={t} className={step === i + 1 ? "on" : step > i + 1 ? "done" : ""}>
@@ -81,7 +112,7 @@ export default function Deviations({ user, setUser, onOpen, goLibrary, analysis 
           text="SecondMind downloads your recent games, finds the openings you really play and shows the exact move where each game left your repertoire."
           steps={[["Link your account", "Your public Lichess or Chess.com name. We never ask for a password."],
             ["Fetch your games", "Runs in the background, so you can keep using the app."],
-            ["Fix your leaks", "See your move next to your repertoire move, with Stockfish's verdict."]]}>
+            ["Fix the mistakes", "See your move next to your repertoire move, with Stockfish's verdict."]]}>
           <AccountForm bare user={user} onSaved={(u) => { setUser({ ...user, ...u }); setEditing(false); }} onCancel={null} />
         </PageHero>
       ) : editing ? (
@@ -130,6 +161,7 @@ export default function Deviations({ user, setUser, onOpen, goLibrary, analysis 
               <button className="link" onClick={goLibrary}>Pick one from the library</button> or import your own.
             </div>
           )}
+          <MissingMoves overview={overview} added={added} onAdd={addMissing} onShow={showExit} />
           <div className="dev-grid">
             <div className="dev-list">
               <div className="dev-list-head">
@@ -167,16 +199,16 @@ export default function Deviations({ user, setUser, onOpen, goLibrary, analysis 
                   onOpen={onOpen} goLibrary={goLibrary} reload={loadOverview} courses={courses} />
               ) : (
                 <div className="dev-pick">
-                  <p className="dev-pick-title">Pick an opening</p>
+                  <p className="dev-pick-title">Pick an opening from the list</p>
                   <p className="muted">
-                    Each one shows where your games left your repertoire, which move you played and which move you
-                    should have played.
+                    You will see where your games left your repertoire, the move you played, what your repertoire plays
+                    there, and the better move. The coloured bar under each opening shows how its games went:
                   </p>
                   <ul className="dev-legend">
-                    <li><i style={{ background: "var(--success)" }} />stayed in your repertoire</li>
-                    <li><i style={{ background: "var(--error)" }} />you left your repertoire</li>
-                    <li><i style={{ background: "var(--warning)" }} />opponent played a move you have not prepared</li>
-                    <li><i style={{ background: "var(--text-tertiary)" }} />no repertoire covers it</li>
+                    <li><i style={{ background: "var(--success)" }} />the game followed your repertoire to the end of your preparation</li>
+                    <li><i style={{ background: "var(--error)" }} />you played a move that is not in your repertoire</li>
+                    <li><i style={{ background: "var(--warning)" }} />your opponent played a move your repertoire has no answer to (a missing move)</li>
+                    <li><i style={{ background: "var(--text-tertiary)" }} />none of your repertoires covers this opening</li>
                   </ul>
                 </div>
               )}
@@ -275,7 +307,7 @@ function OpeningDetail({ o, exitIdx, setExitIdx, onOpen, goLibrary, reload, cour
         <Board fen={fenAfter(o.sample_line)} orientation={o.color} explore={false} max={boardMax()} canDrag={() => false} />
         <p>None of your repertoires covers this opening yet. A typical game went <b>{o.sample_line}</b>.</p>
         {course
-          ? <button className="primary" onClick={() => onOpen(course.id)}>Train this opening: {course.name}</button>
+          ? <button className="primary" onClick={() => onOpen(course.id)}>Learn this opening: {course.name}</button>
           : <button className="primary" onClick={goLibrary}>Find a course for it</button>}
       </div>
     );
@@ -321,18 +353,16 @@ function OpeningDetail({ o, exitIdx, setExitIdx, onOpen, goLibrary, reload, cour
         </div>
       )}
       {!youLeft && <Board fen={exit.fen} orientation={o.color} explore={false} max={boardMax()} arrows={arrows.filter(Boolean)} canDrag={() => false} />}
-      <p className="dev-line muted small">After {exit.line || "the first move"}</p>
       {youLeft ? (
         <>
+          <MoveFacts line={exit.line || "(the first move)"} played={exit.played_san}
+            playedNote={`in ${exit.games} game${exit.games === 1 ? "" : "s"}${exit.repertoire_san ? ": this is where you left your repertoire" : ""}`}
+            repertoire={exit.repertoire_san ? [{ name: o.repertoire_name, moves: [exit.repertoire_san] }] : []}
+            note="your repertoire has no move at this position"
+            better={detail && rec && rec !== exit.repertoire_move ? detail.recommended_san : exit.repertoire_san}
+            betterNote={detail && rec && rec !== exit.repertoire_move ? "suggested by Stockfish and master games (the repertoire move is fine too)" : "your repertoire move: Stockfish agrees"} />
           {/* Split screen: your move and how your games went on | your repertoire line; then Stockfish's suggestion. */}
           <CompareView key={exit.fen + exit.played} repertoireId={exit.repertoire_id} fen={exit.fen} played={exit.played} color={o.color} />
-          <p className="dev-say">
-            In <b>{exit.games}</b> game{exit.games === 1 ? "" : "s"} you played <b className="bad">{exit.played_san}</b> here.
-            Your repertoire plays <b className="good">{exit.repertoire_san}</b>.
-          </p>
-          {detail && rec && rec !== exit.repertoire_move && (
-            <p>Stockfish and the master games suggest <b style={{ color: "var(--info)" }}>{detail.recommended_san}</b> as an option too.</p>
-          )}
           {!detail && exit.deviation_id && <p className="muted small">Writing the explanation…</p>}
           {detail?.explanation && <p>{detail.explanation}</p>}
           {detail?.plan && <p className="muted"><i>{detail.plan}</i></p>}
@@ -340,15 +370,16 @@ function OpeningDetail({ o, exitIdx, setExitIdx, onOpen, goLibrary, reload, cour
             <p className="small">Your games: {detail.game_links.map((g, i) => <a key={g} href={g} target="_blank" rel="noreferrer">#{i + 1} </a>)}</p>
           )}
           <div className="dev-actions">
-            <button className="primary" onClick={() => onOpen(exit.repertoire_id)}>Practise this repertoire</button>
-            {course && <button onClick={() => onOpen(course.id)}>Train the {course.name} course</button>}
+            <button className="primary" onClick={() => onOpen(exit.repertoire_id)}>Practise “{o.repertoire_name}”</button>
+            {course && <button onClick={() => onOpen(course.id)}>Learn the {course.name} course</button>}
           </div>
         </>
       ) : (
         <>
+          <p className="dev-line muted small">After <code>{exit.line || "the first move"}</code></p>
           <p className="dev-say">
             In <b>{exit.games}</b> game{exit.games === 1 ? "" : "s"} your opponent played <b style={{ color: "var(--warning)" }}>{exit.played_san}</b> here,
-            and your repertoire has no answer to it yet.
+            and your repertoire has no answer to it yet. This is a <b>missing move</b>, not a mistake of yours.
           </p>
           {exit.suggested_san ? (
             <>
@@ -410,4 +441,33 @@ function findCourse(opening, color, courses) {
   const o = norm(opening);
   return courses.filter((c) => c.color === color && o.startsWith(norm(c.name).replace(/ defense$/, "")))
     .sort((a, b) => b.name.length - a.name.length)[0] || null;
+}
+
+// Every move the opponent played that no repertoire answers, gathered from all openings, with a
+// one-click way to add the suggested reply.
+function MissingMoves({ overview, added, onAdd, onShow }) {
+  const gaps = overview.openings.flatMap((o) => o.exits.filter((e) => e.state === "opponent").map((e) => ({ o, e })));
+  if (!gaps.length) return null;
+  const open = gaps.filter(({ e }) => !added[e.fen + e.played]).length;
+  return (
+    <details className="missing" open>
+      <summary>Missing moves: {open} position{open === 1 ? "" : "s"} where your repertoire has no answer</summary>
+      <ul>
+        {gaps.map(({ o, e }) => {
+          const done = added[e.fen + e.played];
+          return (
+            <li key={e.fen + e.played}>
+              <span>
+                In the <b>{o.opening.split(":")[0]}</b>, after <code>{e.line || "move 1"}</code> your opponent played <b>{e.played_san}</b>
+                {" "}({e.games} game{e.games === 1 ? "" : "s"}). {e.suggested_san ? <>A good reply: <b className="good">{e.suggested_san}</b>.</> : "Add your own reply in the repertoire."}
+              </span>
+              {done ? <span className="tag good">added</span>
+                : e.suggested_san && <button className="primary mini" onClick={() => onAdd(o, e)}>Add {e.suggested_san}</button>}
+              <button className="mini" onClick={() => onShow(o, e)}>Show on the board</button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
 }

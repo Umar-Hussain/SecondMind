@@ -56,7 +56,7 @@ export default function Profile({ user, setUser, analysis }) {
       <div className="profile-side">
       <div className="card">
         <h3>Analyse my games</h3>
-        <p className="muted small">Fetches your recent rated games from both sites, finds opening leaks and compares them with your repertoires.</p>
+        <p className="muted small">Fetches your recent rated games from both sites, finds your weak spots in the opening and compares your games with your repertoires.</p>
         <button className="primary" onClick={analyze} disabled={busy || !(user.lichess_username || user.chesscom_username)}>
           {busy ? `${job.message}… ${job.percent}%` : "Fetch & analyse games"}
         </button>
@@ -65,8 +65,8 @@ export default function Profile({ user, setUser, analysis }) {
         {summary && (
           <ul>
             <li>{summary.games_fetched} games fetched, {summary.games_new} new (duplicates across sites removed)</li>
-            <li>{summary.leaks} opening leaks found</li>
-            <li>{summary.repertoires_analyzed} repertoire(s): {summary.deviations} deviations, {summary.uncovered} uncovered lines</li>
+            <li>{summary.leaks} weak spots found</li>
+            <li>{summary.repertoires_analyzed} repertoire(s) checked: you left your repertoire {summary.deviations} time(s) and {summary.uncovered} opponent move(s) had no answer</li>
             {summary.warnings.map((w) => <li key={w} className="alert">{w}</li>)}
           </ul>
         )}

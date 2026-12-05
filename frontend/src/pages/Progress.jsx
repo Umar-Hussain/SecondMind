@@ -24,21 +24,21 @@ export default function Progress({ user }) {
     return (
       <section>
         <PageHero title="Progress" fen="r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQK2R b KQkq - 0 5"
-          text="Once your games are analysed, this page tracks how many opening leaks you still have, how many you have fixed, and how your quiz accuracy improves."
-          steps={[["Fetch your games", "On the Deviations page."],
-            ["Train", "Answer the quizzes made from your leaks."],
-            ["Watch the numbers", "Leaks move from “still happening” to “fixed” as your new games improve."]]} />
+          text="Once your games are checked, this page tracks how many weak spots you still have, how many you have fixed, and how your drill accuracy improves."
+          steps={[["Fetch your games", "On the Game Check page."],
+            ["Do your drills", "Answer the drills made from your weak spots."],
+            ["Watch the numbers", "Weak spots move from “still happening” to “fixed” as your new games improve."]]} />
       </section>
     );
   }
 
   const tiles = [
-    ["Open leaks", p.open_leaks ?? 0, "bad"],
-    ["Fixed leaks", p.plugged_leaks ?? 0, "good"],
-    ["Average opening loss", `${((p.avg_opening_loss_cp || 0) / 100).toFixed(2)}`, "", "pawns per leak"],
+    ["Open weak spots", p.open_leaks ?? 0, "bad"],
+    ["Fixed weak spots", p.plugged_leaks ?? 0, "good"],
+    ["Average opening loss", `${((p.avg_opening_loss_cp || 0) / 100).toFixed(2)}`, "", "pawns per weak spot"],
     ["Repeat-mistake rate", `${Math.round((p.repeat_mistake_rate || 0) * 100)}%`, ""],
-    ["Quizzes", p.quizzes ?? 0, ""],
-    ["Quiz accuracy", p.quiz_accuracy == null ? "–" : `${Math.round(p.quiz_accuracy * 100)}%`, "good"],
+    ["Drills", p.quizzes ?? 0, ""],
+    ["Drill accuracy", p.quiz_accuracy == null ? "–" : `${Math.round(p.quiz_accuracy * 100)}%`, "good"],
   ];
   const impact = (l) => l.frequency * Math.max(l.eval_loss_cp, 1);
   const max = Math.max(1, ...real.map(impact));
@@ -52,7 +52,7 @@ export default function Progress({ user }) {
       </div>
       <div className="pg-grid">
         <div className="pg-panel">
-          <h3>Leaks that cost you the most</h3>
+          <h3>Weak spots that cost you the most</h3>
           <p className="muted small">Longer bar = happens more often and loses more.</p>
           {real.slice(0, 14).map((l) => (
             <div key={l.id} className="pg-row">
@@ -61,16 +61,16 @@ export default function Progress({ user }) {
               <span className={`pg-status ${l.status}`}>{STATUS[l.status] || l.status}</span>
             </div>
           ))}
-          {!real.length && <p className="muted">No leaks found. Nice!</p>}
+          {!real.length && <p className="muted">No weak spots found. Nice!</p>}
         </div>
         <div className="pg-panel">
           <h3>What the numbers mean</h3>
           <dl className="pg-help">
-            <dt>Open leaks</dt><dd>Opening moves that cost you and that you still play in recent games.</dd>
-            <dt>Fixed leaks</dt><dd>Leaks that have not shown up in your last games any more.</dd>
-            <dt>Average opening loss</dt><dd>How much a leak costs on average, in pawns (1.00 = a whole pawn).</dd>
+            <dt>Open weak spots</dt><dd>Opening moves that cost you and that you still play in recent games.</dd>
+            <dt>Fixed weak spots</dt><dd>Weak spots that have not shown up in your last games any more.</dd>
+            <dt>Average opening loss</dt><dd>How much a weak spot costs on average, in pawns (1.00 = a whole pawn).</dd>
             <dt>Repeat-mistake rate</dt><dd>How often you make the same opening mistake again. Lower is better.</dd>
-            <dt>Quiz accuracy</dt><dd>Share of training quizzes you answered correctly.</dd>
+            <dt>Drill accuracy</dt><dd>Share of drills you answered correctly.</dd>
           </dl>
         </div>
       </div>

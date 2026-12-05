@@ -5,9 +5,9 @@ import Brand from "../components/Brand.jsx";
 // Sign up / sign in as a split screen: a blue panel with rotating feature slides on the
 // left, the form card on the right. On phones the slides are hidden so the form comes first.
 const SLIDES = [
-  { title: "Find your leaks", text: "See the exact positions where you leave your repertoire, and what they cost you." },
-  { title: "Prepare", text: "Scout your next opponent and walk into the game knowing their favourite lines." },
-  { title: "Train", text: "Short quizzes from your own games, repeated just before you would forget." },
+  { title: "Find your weak spots", text: "See the exact positions where you stop following your repertoire, and what each mistake costs you." },
+  { title: "Scout", text: "Study your next opponent and walk into the game knowing their favourite lines." },
+  { title: "Drills", text: "Short puzzles from your own mistakes, repeated just before you would forget." },
   { title: "Trust the answers", text: "Every move is checked by Stockfish. The AI only quotes what our tools verified." },
 ];
 

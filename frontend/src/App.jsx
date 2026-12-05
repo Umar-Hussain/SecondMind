@@ -18,10 +18,10 @@ import Users from "./pages/Users.jsx";
 
 const PAGES = [
   ["repertoires", "Openings"],
-  ["deviations", "Deviations"],
-  ["report", "Gap report"],
-  ["scout", "Prepare"],
-  ["train", "Train"],
+  ["deviations", "Game Check"],
+  ["report", "Weak Spots"],
+  ["scout", "Scout"],
+  ["train", "Drills"],
   ["progress", "Progress"],
 ];
 

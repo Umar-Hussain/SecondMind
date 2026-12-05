@@ -21,6 +21,23 @@ export function setToken(token) {
   }
 }
 
+// A message a person can read from an error reply: FastAPI sends either a sentence or a list of
+// field problems ("body.name: String should have at most 128 characters").
+function readable(data, res) {
+  const d = data && data.detail;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) {
+    return d.map((e) => {
+      const field = (e.loc || []).filter((x) => x !== "body").join(" ");
+      return field ? `${field}: ${e.msg}` : e.msg;
+    }).join("; ") || "Something in the request was not valid.";
+  }
+  if (res.status === 413) return "That is too large to upload.";
+  if (res.status === 429) return "Too many requests. Wait a minute and try again.";
+  if (res.status >= 500) return "Something went wrong on the server. Please try again in a moment.";
+  return res.statusText || "The request failed.";
+}
+
 async function request(path, options = {}) {
   const token = getToken();
   const res = await fetch(BASE + path, {
@@ -45,8 +62,7 @@ async function request(path, options = {}) {
     window.dispatchEvent(new Event("secondmind:logout")); // session expired
   }
   if (!res.ok) {
-    const detail = data && data.detail ? (typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail)) : res.statusText;
-    throw new Error(detail);
+    throw new Error(readable(data, res));
   }
   return data;
 }
