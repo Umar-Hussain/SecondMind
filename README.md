@@ -166,7 +166,8 @@ See [DECISIONS.md](DECISIONS.md) for every assumption.
 ## Run it on your own computer (one click)
 
 On Windows, double-click the **SecondMind** shortcut on the desktop (it runs `scripts/SecondMind.vbs`).
-It builds the web app if needed, starts the server in the background (FastAPI + Stockfish on
+Every click checks that you are on the latest code: it rebuilds the web app if its source changed, restarts a
+server that is older than the backend code, and leaves an up-to-date server alone. It starts the server in the background (FastAPI + Stockfish on
 `http://localhost:8000`) and opens the browser. Everything runs locally and is fast; the internet
 is only used to fetch your Lichess / Chess.com games and for the optional AI explanations. The
 opening library (27 courses) is built from the bundled ECO tables, so it needs no download.
