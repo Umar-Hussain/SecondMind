@@ -9,7 +9,7 @@ Scores are our honest estimate. Rows marked **(open)** depend on something the t
 |---|---|---|---|
 | B1 Core features complete | 8 | 7 | Accounts, trainer + library (47 courses), import, Game Check, Weak Spots, Scout, Drills, Progress all work in the deployed product (`docs/PRD.md`, demo video). Dropped from the A3 plan: concept clustering, chat tutor, image import (declared in the paper) |
 | B2 End-to-end integration | 5 | 5 | React → FastAPI → Stockfish, Lichess/Chess.com, LLM chain, Postgres on Neon, all on the public site |
-| B3 Feedback and scope changes | 3 | 2 **(open)** | Scope changes are listed in the paper (section Limitations) and `docs/PRD.md`. **Add the instructor's A3 feedback points and how each was addressed before the demo** |
+| B3 Feedback and scope changes | 3 | 3 | No instructor feedback was issued on Assignment 3, so there are no feedback points to address. Scope changes since the proposal are listed in the paper (section Limitations) and `docs/PRD.md` |
 | B4 Robustness in use | 4 | 4 | 37/37 hostile inputs handled; provider chain with template fallback; guard; time budget; friendly Lichess/PGN errors |
 | C1 Git repository | 2 | 2 | 219+ commits by both members; this submission's changes were made on a branch and merged by pull request; organised `backend/ frontend/ eval/ docs/ scripts/` |
 | C2 Containerisation | 3 | 3 | `Dockerfile` (web build + API + Stockfish) and `docker-compose.yml` (app + Postgres), `docker compose up --build`. CI builds the image and validates the Compose file |
@@ -26,7 +26,7 @@ Scores are our honest estimate. Rows marked **(open)** depend on something the t
 | D7 Performance and cost | 2 | 2 | Median/p95 for deployed endpoints and for guarded generation, tokens, cost at reference price, fallback rate |
 | E1 System description | 4 | 4 | Demonstration paper sections 1-3 |
 | E2 AI components and evaluation summary | 4 | 4 | Paper sections 3-4 |
-| E3 Demonstration scenario and writing | 4 | 3 | Paper (IEEE template, 4-6 pages, references); scenario and limitations included |
+| E3 Demonstration scenario and writing | 4 | 4 | Paper (IEEE template, 4-6 pages, references); scenario and limitations included |
 | E4 Product evaluation report | 8 | 6 **(open)** | `docs/PRODUCT_EVALUATION_REPORT.md` (functional pass rate, AI evaluation, performance and cost, safety); rises to 8 once human evaluation is in |
 | E5 Product documents | 5 | 5 | `docs/PRD.md` (acceptance criteria), `docs/openapi.json` (+ live `/docs`), `docs/USER_GUIDE.md` with deployment runbook |
 | F1 README | 1 | 1 | Purpose, Docker, tests, deployment link, status |
@@ -35,6 +35,6 @@ Scores are our honest estimate. Rows marked **(open)** depend on something the t
 | F4 Investor pitch | 5 | 4 **(open)** | 10 slides + Lean Canvas appendix. **Compare the canvas with your Assignment 3 canvas and edit if they differ** |
 | G1 Demonstration delivery | 3 | - | At the demo: both members present, include the two failure cases (bad import, injected instruction) |
 
-**Deductions we checked against:** not a thin API wrapper (tools, retrieval, guard, SM-2, gambit rules); no LLM used for arithmetic or rule checks; results reproducible by scripts; no exposed secrets; AI tool declaration included (`docs/AI_TOOL_DECLARATION.md`, each member to add any extra tool they used).
+**Deductions we checked against:** not a thin API wrapper (tools, retrieval, guard, SM-2, gambit rules); no LLM used for arithmetic or rule checks; results reproducible by scripts; no exposed secrets; AI tool declaration included (`docs/AI_TOOL_DECLARATION.md`).
 
-Self-declared contribution (to be agreed by the two members): Umar ___ %, Hamza ___ %. (Commit history: Umar 168+, Hamza 50 at the time of writing.)
+Self-declared contribution (agreed by the two members): **Umar about 60 %, Hamza about 40 %.** The work was shared and iterative: Hamza proposed the base website design and built parts of the features and improvements (for example the engine-evaluation consistency checks), and Umar then improved and extended them, and the reverse. Because all development used Claude Code on Umar's laptop, including the sessions where Hamza worked, the commit history under-represents Hamza (Umar 168+ commits, Hamza 50 at the time of writing) and is not a measure of contribution.

@@ -14,6 +14,7 @@ import csv
 import os
 import random
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -38,6 +39,11 @@ def main() -> None:
         f = report.gather_facts(lk, depth=ev.DEPTH, use_rag=True)
         for system, mode in (("template", "template"), ("llm_guarded", "full")):
             out, by = report.explain(f, mode=mode)
+            for _ in range(5 if mode == "full" else 0):  # free-tier rate limits: pause and retry
+                if by == "llm":
+                    break
+                time.sleep(25)
+                out, by = report.explain(f, mode=mode)
             if mode == "full" and by != "llm":
                 system = "template(fallback)"
             text = " ".join(x for x in (out.explanation, out.plan, out.memory_aid) if x)

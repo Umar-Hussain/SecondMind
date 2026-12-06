@@ -6,9 +6,8 @@ AI-4009 Generative AI, Assignment 4. Group: Umar Hussain (23I-0701), Hamza Rizwa
 
 | Tool | Used for | Used on | Human check |
 |---|---|---|---|
-| Claude Code (Anthropic) | Writing and refactoring code (backend, React pages, launcher script), writing tests, running the evaluation scripts, drafting documentation, the paper, the slides and the demo-video script | Most source files, `docs/`, `eval/`, submission documents | The team reviewed, ran and tested the code; test suite and evaluation results are produced by running the repository, not by the assistant's claims |
+| Claude Code (Anthropic) | All development was done in Claude Code, run on Umar's laptop and used by both members (Hamza's sessions were also on that laptop). Writing and refactoring code (backend, React pages, launcher script), writing tests, running the evaluation scripts, drafting documentation, the paper, the slides and the demo-video script | Most source files, `docs/`, `eval/`, submission documents | The team reviewed, ran and tested the code; test suite and evaluation results are produced by running the repository, not by the assistant's claims |
 | Edge text-to-speech (Microsoft neural voice, free) | Narration of the demo video | `demo_video.mp4` | The script was written and checked by the team |
-| *(other tools)* | **Before submitting, each member adds here any other AI tool they used (for example Copilot, ChatGPT, Codex) and for what.** | | |
 
 ## AI components inside the product (not a build tool)
 
