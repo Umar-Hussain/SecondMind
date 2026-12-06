@@ -97,7 +97,8 @@ class Chrome:
 
     async def center(self, selector: str):
         return await self.js(f"""(()=>{{const e=document.querySelector({json.dumps(selector)});if(!e)return null;
-          e.scrollIntoView({{block:'center'}});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];}})()""")
+          let r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-20){{e.scrollIntoView({{block:'center',behavior:'instant'}});r=e.getBoundingClientRect();}}
+          return [r.x+r.width/2,r.y+r.height/2];}})()""")
 
     async def click(self, selector: str) -> None:
         c = await self.center(selector)
@@ -108,7 +109,8 @@ class Chrome:
     async def center_text(self, text: str, tags: str = "button,a,[role=button],li,h3"):
         return await self.js(f"""(()=>{{const t={json.dumps(text)}.toLowerCase();
           const e=[...document.querySelectorAll({json.dumps(tags)})].find(x=>x.offsetParent&&x.textContent.trim().toLowerCase().startsWith(t));
-          if(!e)return null;e.scrollIntoView({{block:'center'}});const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];}})()""")
+          if(!e)return null;let r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-20){{e.scrollIntoView({{block:'center',behavior:'instant'}});r=e.getBoundingClientRect();}}
+          return [r.x+r.width/2,r.y+r.height/2];}})()""")
 
     async def click_text(self, text: str, tags: str = "button,a,[role=button],li,h3", wait: float = 12.0) -> None:
         c = None

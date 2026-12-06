@@ -43,7 +43,7 @@ Needs Python 3.11+, Node 20, and a Stockfish binary (`STOCKFISH_PATH`). The Wind
 ### C. Tests and evaluation
 
 ```powershell
-pytest -q                              # 180+ tests, offline fixtures, about 45 seconds
+pytest -q                              # 180 tests, offline fixtures, about 45 seconds
 python eval/run_eval.py                # original evaluation set
 python eval/run_a4_eval.py             # A4 additions: 100+ example sets, robustness, injection outputs
 python eval/run_injection_live.py      # live prompt-injection test (needs LLM_API_KEY)

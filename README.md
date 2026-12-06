@@ -9,7 +9,7 @@ scouts your next opponent, prepares a briefing with extra lines, and trains you 
 quizzes and spaced repetition.
 
 **Live product:** https://secondmind-17eh.onrender.com (free host: the first load after idle takes about 30 s) ·
-**Status:** complete for the Assignment 4 submission; 180+ automated tests pass in CI; 47 library courses.
+**Status:** complete for the Assignment 4 submission; 180 automated tests pass in CI; 47 library courses.
 
 > **Central design rule.** Deterministic tools (python-chess, Stockfish, master statistics, the SM-2
 > scheduler) produce every chess fact. The LLM diagnoses, explains and orchestrates. Nothing the model
@@ -52,7 +52,7 @@ docker compose up --build     # app + PostgreSQL; open http://localhost:8000
 ## Run the tests
 
 ```bash
-pytest -q                      # 180+ tests, offline, ~45 s (needs Stockfish; set STOCKFISH_PATH)
+pytest -q                      # 180 tests, offline, ~45 s (needs Stockfish; set STOCKFISH_PATH)
 python eval/run_a4_eval.py --quick   # evaluation smoke test (also run in CI)
 ```
 
