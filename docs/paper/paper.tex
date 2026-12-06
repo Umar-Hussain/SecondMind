@@ -89,7 +89,7 @@ BM25 only & \retBCrone/\retBCrthree/\retBCmrr & \retBNrone/\retBNrthree/\retBNmr
 \end{table}
 
 \subsection{Generated text and the guard}
-We compared four conditions on 10 weak spots (9 mistakes, 1 gambit note), repeated over several runs: a template (T), the LLM alone (A), the LLM with retrieval (B), and the full system with the guard (C). Table~\ref{tab:cond} reports the share of mentioned moves that are not verified (illegal or not vouched for by the engine), citation validity, latency and tokens (mean$\pm$sd over runs). Retrieval \emph{increases} unverified moves (the model repeats moves it finds in the notes), and the guard removes them (Fig.~\ref{fig:cond}).
+We compared four conditions on 10 weak spots (9 mistakes, 1 gambit note), repeated over several runs: a template (T), the LLM alone (A), the LLM with retrieval (B), and the full system with the guard (C). Table~\ref{tab:cond} reports the share of mentioned moves that are not verified (illegal or not vouched for by the engine), citation validity, latency and tokens (mean$\pm$sd over runs). Runs of condition C that hit the free-tier rate limit and fell back to the template (0 tokens) are excluded, so C is a single completed run; a later repeat was rate-limited almost entirely and is kept in the repository as such. Retrieval \emph{increases} unverified moves (the model repeats moves it finds in the notes), and the guard removes them (Fig.~\ref{fig:cond}).
 
 \begin{table}[t]
 \centering
