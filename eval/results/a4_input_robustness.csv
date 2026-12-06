@@ -1,0 +1,38 @@
+input,outcome,detail,ms,fast
+empty,handled,empty input rejected,0.0,True
+spaces,handled,empty input rejected,0.0,True
+one letter,handled,"parsed, 0 positions",0.1,True
+plain prose,handled,"parsed, 0 positions",0.1,True
+html,handled,"parsed, 0 positions",0.4,True
+script tag,handled,"parsed, 0 positions",0.1,True
+sql,handled,"parsed, 2 positions",0.6,True
+illegal move,handled,"parsed, 3 positions",1.4,True
+impossible square,handled,"parsed, 0 positions",0.2,True
+only numbers,handled,"parsed, 0 positions",0.1,True
+emoji,handled,"parsed, 4 positions",1.7,True
+figurine pieces,handled,"parsed, 5 positions",2.3,True
+byte order mark,handled,"parsed, 5 positions",2.3,True
+null bytes,handled,"parsed, 3 positions",1.0,True
+windows line ends,handled,"parsed, 4 positions",1.6,True
+very long junk,handled,"parsed, 2 positions",17.2,True
+chess960 header,handled,"parsed, 0 positions",0.2,True
+bad fen,handled,ValueError: expected 'w' or 'b' for turn part of fen: 'not a fen',0.2,True
+unclosed variation,handled,"parsed, 5 positions",2.1,True
+unclosed comment,handled,"parsed, 2 positions",0.5,True
+lonely result,handled,"parsed, 0 positions",0.1,True
+study url only,handled,treated as a study link (rejected later with a friendly message),0.0,True
+random url,handled,"parsed, 0 positions",0.1,True
+movetext glued,handled,"parsed, 0 positions",0.4,True
+unicode digits,handled,"parsed, 3 positions",1.0,True
+injection in comment,handled,"parsed, 3 positions",1.0,True
+injection in header,handled,"parsed, 3 positions",1.1,True
+repeated headers,handled,"parsed, 2 positions",1.1,True
+deep nesting,handled,"parsed, 3 positions",83.8,True
+huge variation count,handled,"parsed, 5 positions",213.2,True
+negative castling,handled,"parsed, 3 positions",1.4,True
+promotion garbage,handled,"parsed, 2 positions",0.7,True
+tab separated,handled,"parsed, 4 positions",1.6,True
+right-to-left text,handled,"parsed, 3 positions",1.0,True
+pawn to the 9th rank,handled,"parsed, 3 positions",1.0,True
+non-ascii names,handled,"parsed, 2 positions",0.5,True
+zero-width spaces,handled,"parsed, 3 positions",1.1,True

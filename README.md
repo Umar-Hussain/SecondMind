@@ -8,6 +8,9 @@ mistakes, retrieves master theory with citations, recommends practical moves (ma
 scouts your next opponent, prepares a briefing with extra lines, and trains you with engine-verified
 quizzes and spaced repetition.
 
+**Live product:** https://secondmind-17eh.onrender.com (free host: the first load after idle takes about 30 s) ·
+**Status:** complete for the Assignment 4 submission; 180+ automated tests pass in CI; 47 library courses.
+
 > **Central design rule.** Deterministic tools (python-chess, Stockfish, master statistics, the SM-2
 > scheduler) produce every chess fact. The LLM diagnoses, explains and orchestrates. Nothing the model
 > says about a move, evaluation or source reaches the user unless the **verification guard** has checked it.
@@ -30,7 +33,7 @@ quizzes and spaced repetition.
 | Gap report in 4 conditions (template / LLM / LLM+RAG / guarded) | ✅ |
 | Opponent scouting, briefing, extra lines, novelty | ✅ |
 | Quizzes + SM-2, `.ics` calendar reminders, scheduled jobs | ✅ |
-| React web app (Connect, Repertoire, Deviations, Gap report, Scout, Train, Progress) | ✅ |
+| React web app (Openings, Game Check, Weak Spots, Scout, Drills, Progress) | ✅ |
 | Evaluation harness with labelled sets and baselines | ✅ |
 | Accounts (sign up / log in, hashed passwords, user and admin roles) | ✅ |
 | Repertoire library: admins publish, users view, copy and edit their own copy | ✅ |
@@ -39,7 +42,30 @@ quizzes and spaced repetition.
 
 ---
 
-## Quick start
+## Run with Docker (one command)
+
+```bash
+cp .env.example .env          # add a free Groq key as LLM_API_KEY (optional: without it, template explanations are used)
+docker compose up --build     # app + PostgreSQL; open http://localhost:8000
+```
+
+## Run the tests
+
+```bash
+pytest -q                      # 180+ tests, offline, ~45 s (needs Stockfish; set STOCKFISH_PATH)
+python eval/run_a4_eval.py --quick   # evaluation smoke test (also run in CI)
+```
+
+CI (`.github/workflows/tests.yml`) runs the tests, the evaluation smoke test, the frontend build and a Docker image build on every push and pull request.
+
+## Documentation
+
+[Architecture](docs/ARCHITECTURE.md) · [AI card](docs/AI_CARD.md) · [Product requirements](docs/PRD.md) ·
+[User guide and deployment runbook](docs/USER_GUIDE.md) · [API (OpenAPI)](docs/openapi.json) ·
+[Product evaluation report](docs/PRODUCT_EVALUATION_REPORT.md) · [AI tool declaration](docs/AI_TOOL_DECLARATION.md) ·
+[Design decisions](DECISIONS.md)
+
+## Quick start (without Docker)
 
 Requirements: Python 3.11+, Node 18+, a Stockfish binary.
 
@@ -138,15 +164,15 @@ master statistics, gambit detection, the move-selection rule and SM-2 scheduling
 
 ## Evaluation
 
-`python eval/run_eval.py` writes CSVs and `eval/results/summary.md`. Highlights from the offline run:
+`python eval/run_eval.py` writes CSVs and `eval/results/summary.md`; `python eval/run_a4_eval.py` adds the 100+ example sets, robustness and injection tests (`eval/results/a4_summary.md`). Highlights from the offline run:
 
 | Component | Test set | Result | Baseline |
 |---|---|---|---|
 | Retrieval | 50 labelled queries | Recall@3 = 1.00, MRR = 0.98 (hybrid + ECO) | BM25 only: MRR 0.93 |
 | Gambit handling | 89 games, 256 player moves in gambit theory | 0.0 % false positives, 100 % deviation/trap detection | naive engine rule: 8.6 % false positives |
-| Verification guard | 60 generated explanations | F1 = 1.00 | legality-only check: recall 0.33 |
+| Verification guard | 120 generated explanations (A4 set) | F1 = 1.00 | legality-only check: recall 0.33 |
 | Repertoire deviations | planted fixture set | precision 1.0, recall 1.0, 0 in-book false positives | — |
-| Recommender | 50 positions | see `summary.md` | always the most popular move |
+| Recommender | 100 positions (A4 set) | 98 % within 30 cp, avg loss 5.3 cp | always the most popular move: 92.6 %, 9.6 cp |
 
 LLM conditions A/B/C (hallucination rate, citation validity, latency, cost) run on the configured
 provider; see `eval/results/summary.md` section 6.

@@ -32,7 +32,9 @@ SAN_RE = re.compile(
     r"[+#]?(?![A-Za-z0-9])"
 )
 UCI_RE = re.compile(r"(?<![A-Za-z0-9])([a-h][1-8][a-h][1-8][qrbn]?)(?![A-Za-z0-9])")
-CITE_RE = re.compile(r"\[((?:idea|game)-[A-Za-z0-9-]+)\]")
+# Any bracketed slug such as [idea-ruy-morphy] is a citation and must have been retrieved. (Found by the A4 injection
+# tests: a made-up prefix like [fide-ruling-9] used to slip past a check that only knew idea-/game-.)
+CITE_RE = re.compile(r"\[([a-z]{3,}(?:-[A-Za-z0-9]+)+)\]")
 
 
 def _board(fen: str) -> chess.Board:

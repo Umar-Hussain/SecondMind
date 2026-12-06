@@ -1,0 +1,13 @@
+system,subset,query,gold,rank,got,cause
+hybrid,noisy,what is white's usual plan after 4ba4 nf6 5o-o in the spanish,idea-ruy-morphy,,idea-ruy-exchange|idea-caro-advance|idea-benko,typo/noise
+hybrid,noisy,how should white develop after accepting nothing playing 3c3,idea-smith-morra,,idea-blackmar-diemer|idea-caro-advance|idea-sicilian-open,typo/noise
+hybrid,noisy,does 2nc3 d5 3d4 transpose to the main carok-ann,idea-caro-classical,,idea-slav|idea-italian-giuoco|idea-scandinavian,typo/noise
+hybrid,noisy,fmaous attacking game in the bisohp's gambit with many sacrifices,game-001-C33,,idea-kings-gambit|idea-two-knights|idea-qgd,typo/noise
+dense,noisy,what is white's usual plan after 4ba4 nf6 5o-o in the spanish,idea-ruy-morphy,,idea-ruy-exchange|idea-kings-gambit|idea-caro-advance,typo/noise
+dense,noisy,how should white develop after accepting nothing playing 3c3,idea-smith-morra,,idea-blackmar-diemer|idea-caro-advance|idea-sicilian-open,typo/noise
+dense,noisy,does 2nc3 d5 3d4 transpose to the main carok-ann,idea-caro-classical,5,idea-italian-giuoco|idea-slav|idea-scandinavian,typo/noise
+bm25,clean,Famous attacking game in the bishop's gambit with many sacrifices,game-001-C33,,idea-kings-gambit|idea-french-advance|idea-two-knights,near-duplicate sibling note
+bm25,noisy,what is white's usual plan after 4ba4 nf6 5o-o in the spanish,idea-ruy-morphy,4,idea-ruy-exchange|idea-benko|idea-caro-advance,typo/noise
+bm25,noisy,how should white develop after accepting nothing playing 3c3,idea-smith-morra,,idea-blackmar-diemer|idea-sicilian-open|idea-caro-advance,typo/noise
+bm25,noisy,does 2nc3 d5 3d4 transpose to the main carok-ann,idea-caro-classical,,idea-slav|idea-ruy-morphy|idea-italian-giuoco,typo/noise
+bm25,noisy,fmaous attacking game in the bisohp's gambit with many sacrifices,game-001-C33,,idea-kings-gambit|idea-two-knights|idea-french-advance,typo/noise
