@@ -73,7 +73,8 @@ def card(slide, x, y, w, h, big, small, color=GOLD):
     sh = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
     sh.adjustments[0] = 0.08
     sh.fill.solid(); sh.fill.fore_color.rgb = PANEL; sh.line.color.rgb = LINE
-    text(slide, x + 0.2, y + 0.15, w - 0.4, h * 0.55, big, 34, color, True, anchor=MSO_ANCHOR.MIDDLE)
+    size = 34 if len(big) <= 9 else 24 if len(big) <= 14 else 20
+    text(slide, x + 0.2, y + 0.15, w - 0.4, h * 0.55, big, size, color, True, anchor=MSO_ANCHOR.MIDDLE)
     text(slide, x + 0.2, y + h * 0.58, w - 0.4, h * 0.4, small, 13, MUTED)
 
 
@@ -154,7 +155,7 @@ for i, (big, small) in enumerate([("Club and tournament players", "Prepare for r
                                   ("Juniors and academies", "Many students per coach; seats bought in bulk"),
                                   ("Coaches", "Use it as a diagnostic layer under their own teaching")]):
     card(s, 0.7 + i * 4.1, 2.3, 3.9, 2.4, big, small)
-bullets(s, 0.7, 5.1, 12, ["Beachhead: online club players with a repertoire and a Lichess or Chess.com account | We do not claim a market size; it will be measured in a pilot with 3 clubs or academies."], 17, 0.9)
+bullets(s, 0.7, 5.1, 12, ["Beachhead | Online club players with a repertoire and a Lichess or Chess.com account. We claim no market size; it will be measured in a pilot with 3 clubs or academies."], 17, 0.9)
 notes(s, "Our first customer is the serious amateur who already has a repertoire and an online account. Coaches and academies multiply distribution. We deliberately do not quote a market size we cannot support; sizing is part of the pilot.")
 
 # 6 business model
@@ -168,11 +169,11 @@ notes(s, "Free tier for the library and light analysis. Pro for the full audit, 
 
 # 7 running costs
 s = slide("Running costs", "Near-zero today; understood and bounded at scale")
-card(s, 0.7, 2.2, 3.0, 1.8, "$0", "today: free hosting, free LLM tiers, open data", GREEN)
-card(s, 3.9, 2.2, 3.0, 1.8, "~$0.003", "per 10-item report on a paid small model (reference price $0.15 / $0.60 per M tokens)")
-card(s, 7.1, 2.2, 3.0, 1.8, f"{health.get('median_ms', 230):.0f} ms", "median page latency on the public site")
-card(s, 10.3, 2.2, 2.4, 1.8, "9k + 2k", "tokens in / out per guarded report", MUTED)
-bullets(s, 0.7, 4.5, 12, [
+card(s, 0.7, 2.2, 3.0, 2.0, "$0", "today: free hosting, free LLM tiers, open data", GREEN)
+card(s, 3.9, 2.2, 3.0, 2.0, "~$0.003", "per 10-item report at a reference price of $0.15 / $0.60 per M tokens")
+card(s, 7.1, 2.2, 3.0, 2.0, f"{health.get('median_ms', 230):.0f} ms", "median page latency on the public site")
+card(s, 10.3, 2.2, 2.4, 2.0, "9k + 2k", "tokens in / out per guarded report", MUTED)
+bullets(s, 0.7, 4.6, 12, [
     "Costs that scale with use | Engine compute and LLM inference grow with each analysis, so the free tier is bounded and shown up front.",
     "Safeguards | Per-job time budget, provider chain with free fallbacks, template text when no model is available, every call logged with tokens and latency.",
     "Fixed costs | Hosting, Postgres, monitoring, support; all measured in the observability table."], 16, 0.95)
@@ -206,7 +207,7 @@ card(s, 4.8, 2.2, 3.9, 1.7, "Hamza Rizwan", "23I-0564: front-end polish, diagnos
 card(s, 8.9, 2.2, 3.7, 1.7, "Section B", "FAST-NUCES, Islamabad")
 bullets(s, 0.7, 4.3, 12, [
     "Built | Public web app, accounts, 47-course library, background analysis, scouting, drills, progress.",
-    "Verified | 180+ automated tests in CI, 100+ example evaluation sets, prompt-injection tests, human-evaluation tooling.",
+    "Verified | 180 automated tests in CI, 100+ example evaluation sets, prompt-injection tests, human-evaluation tooling.",
     "Operational | Docker Compose, GitHub Actions, Render + Neon, AI observability log."], 17, 1.0)
 notes(s, "We are two students. Umar built the backend, evaluation and deployment; Hamza the front-end polish and diagnostics. The product is deployed, tested in CI, and evaluated.")
 

@@ -82,7 +82,7 @@ EVAL_HTML = f"""<html><head><meta charset=utf-8><style>{CSS}</style></head><body
 ENG_HTML = f"""<html><head><meta charset=utf-8><style>{CSS}</style></head><body><div class=w>
 <h1>Built like a <b>product</b>, not a prototype</h1><div class=sub>Repository, pipeline, containers, secrets and observability</div>
 <div class=g>
-<div class=c><small>Automated tests in CI</small><b>180+</b><span>pytest, offline fixtures</span></div>
+<div class=c><small>Automated tests in CI</small><b>180</b><span>pytest, offline fixtures</span></div>
 <div class=c><small>Commits by both members</small><b>218</b><span>Umar 168 &middot; Hamza 50</span></div>
 <div class=c><small>Library courses</small><b>47</b><span>open data, CC0</span></div>
 <div class=c><small>Public site, median / p95</small><b>{p50:.0f} ms</b><span>{rows.get('/health', {}).get('p95_ms', 250):.0f} ms p95, 0 failures in 160 requests</span></div></div>
@@ -180,13 +180,22 @@ NARRATION = {
 
 async def tts(key: str, text: str) -> tuple[Path, float]:
     mp3 = OUT / f"n_{key}.mp3"
+    stamp = OUT / f"n_{key}.txt"
+    if mp3.exists() and stamp.exists() and stamp.read_text(encoding="utf-8") == VOICE + text:
+        pass  # narration unchanged since the last run: reuse the audio
+    else:
+        await _synth(mp3, text)
+        stamp.write_text(VOICE + text, encoding="utf-8")
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp3)],
+                         capture_output=True, text=True).stdout.strip()
+    return mp3, float(out)
+
+
+async def _synth(mp3: Path, text: str) -> None:
     proc = await asyncio.create_subprocess_exec(sys.executable, "-m", "edge_tts", "--voice", VOICE, "--rate=-4%",
                                                 "--text", text, "--write-media", str(mp3),
                                                 stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
     await proc.wait()
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(mp3)],
-                         capture_output=True, text=True).stdout.strip()
-    return mp3, float(out)
 
 
 # ---------------------------------------------------------------------------------------------
