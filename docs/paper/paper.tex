@@ -1,0 +1,159 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{textcomp}
+\usepackage[hidelinks]{hyperref}
+\input{results_macros.tex}
+\newcommand{\sm}{SecondMind}
+
+\begin{document}
+
+\title{SecondMind: An Opening ``Second'' for Club Chess Players\\that Explains Only What It Can Prove}
+
+\author{\IEEEauthorblockN{Umar Hussain}
+\IEEEauthorblockA{23I-0701, Section B\\FAST-NUCES, Islamabad\\
+Email: see course portal}
+\and
+\IEEEauthorblockN{Hamza Rizwan}
+\IEEEauthorblockA{23I-0564, Section B\\FAST-NUCES, Islamabad\\
+Email: see course portal}}
+
+\maketitle
+
+\begin{abstract}
+Strong chess players prepare openings with a human \emph{second}; club players prepare alone with an engine that cannot say which of their own habits cost them games. \sm{} is a deployed web product that reads a player's Lichess or Chess.com games, compares them with the player's repertoire, ranks recurring opening mistakes, explains each one, and trains the fix with spaced repetition. A language model writes the explanations, but every chess fact comes from deterministic tools, and a verification guard written in plain code blocks any text that contains an illegal or engine-unverified move or a source that was not retrieved. This paper describes the system, justifies each AI component, and summarises an evaluation on labelled sets of 100 or more examples: the guard has recall \guardR{} against \baseR{} for a legality-only check; in a three-run comparison the unguarded retrieval-augmented model mentions unverified moves in \condBunv{} of its moves against \condCunv{} with the guard; and all \injBlocked{} of \injBad{} injected harmful outputs are blocked. We also report latency, cost and the failures we found and fixed.
+\end{abstract}
+
+\begin{IEEEkeywords}
+chess openings, retrieval-augmented generation, verification, hallucination, prompt injection, spaced repetition
+\end{IEEEkeywords}
+
+\section{Introduction}
+In elite chess a \emph{second} studies the opponent, prepares lines and rehearses them with the player. Below the elite level the same need exists without the support: club players (about 1000--2000 Elo) use free engines and databases, which evaluate one position superbly but do not say which opening mistakes a particular player keeps repeating, or where their games leave their own repertoire. Commercial services cover parts of this (course libraries with spaced repetition, game-review reports), but none audits a player against \emph{their own declared repertoire}.
+
+Large language models can write fluent coaching text, but in chess they also invent moves and sources~\cite{ji2023halluc}: a model that recommends an illegal or losing move destroys trust in a training tool. Our goal was therefore a product in which the language model is useful yet never the authority on chess facts. The contributions of this work are:
+\begin{itemize}
+\item an end-to-end, deployed product (public web app, accounts, background analysis, 47-course opening library, drills, scouting) built on free tools;
+\item a \emph{verification guard}, written in code, that decides whether generated text may be shown, together with its evaluation against a legality-only baseline and against prompt-injection outputs;
+\item an evaluation of every AI component on sets of 100 or more labelled examples, with error analysis, the fixes it led to, and measured latency and cost.
+\end{itemize}
+
+\section{System Overview}
+\sm{} is a React web app and a FastAPI service in one Docker image (Fig.~\ref{fig:arch}). Games are fetched from the Lichess and Chess.com APIs in a background job and normalised into a position-keyed store; Stockfish evaluates moves; the repertoire is a tree keyed by position, so transpositions are handled. The main pages are: \emph{Opening Trainer} (47 courses, Learn and Practice modes), \emph{Game Check} (where each game left the repertoire, and replies the repertoire does not cover), \emph{Weak Spots} (recurring mistakes ranked by cost, each a small puzzle), \emph{Scout} (an opponent's habits), \emph{Drills} (puzzles from the player's own mistakes) and \emph{Progress}. The public deployment runs on Render with a Neon PostgreSQL database; \texttt{docker compose up} starts the same stack locally; GitHub Actions runs the tests, an evaluation smoke test, the front-end build and a Docker build on every change.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/architecture.png}
+\caption{Architecture. Deterministic tools produce facts; the LLM only writes text from those facts; the guard decides what the player sees. Every call is logged in the \texttt{runs} table.}
+\label{fig:arch}
+\end{figure}
+
+\textbf{What is AI and what is code.} Opening classification, legality, evaluation, the repertoire tree, deviation ranking, gambit detection, the move recommendation rule and the SM-2 scheduler are deterministic code, because an LLM must not do rule checks or arithmetic. The AI parts are retrieval over opening notes, the explanation text, the opponent summary and an agent that selects among 13 deterministic tools.
+
+\section{AI Components and Justification}
+\textbf{Explanation generator.} A hosted open-weight model (\texttt{gpt-oss-120b} on Groq's free tier, with free fallbacks from Groq, Gemini and Mistral) receives only structured FACTS and up to three retrieved notes, and must return schema-valid JSON (explanation, plan, memory aid, citations). We chose a prompting approach over fine-tuning because the facts change with every position and a fine-tuned model cannot be verified against them; the guard provides the reliability instead. Prompts are versioned (\texttt{2026-11-21.1}) and the version is logged with every call.
+
+\textbf{Verification guard.} Given generated text, the legal moves of the position, the set of moves the tools have verified, and the retrieved documents, it rejects text containing a move that is illegal, a legal move the engine has not vouched for, or a citation id that was not retrieved. A rejected answer is sent back to the model once with the reasons; a second failure falls back to a template text. The model is never its own judge.
+
+\textbf{Retrieval.} A hybrid of a dense ranking (TF-IDF vectors by default; a sentence-transformer when installed) and BM25, fused with reciprocal-rank fusion~\cite{cormack2009rrf} and boosted by the position's ECO code, over 25 original opening notes and public-domain master games. BM25 follows Robertson and Zaragoza~\cite{robertson2009bm25}; the pattern of grounding generation in retrieved text follows Lewis et al.~\cite{lewis2020rag}.
+
+\textbf{Move recommender and gambit rules.} The recommended move is the master move when its engine loss is small and the engine move otherwise; gambit-aware rules ensure an intended sacrifice is not flagged as a mistake. Spaced repetition uses SM-2~\cite{wozniak1990sm2}.
+
+\section{Evaluation}
+All numbers are produced by \texttt{eval/run\_eval.py}, \texttt{eval/run\_a4\_eval.py} and the live scripts in the repository, using Stockfish~\cite{stockfish} at depth 12 (reference depth 16). Test sets are held out from the prompts and the corpus; the 100-example sets are: guard (\guardN{} cases), recommender (\recN{} positions), retrieval (50 questions plus 50 noisy rewrites); the gambit set has \gambitN{} games, bounded by the number of gambits in the theory file.
+
+\subsection{Retrieval}
+Table~\ref{tab:ret} compares four systems on clean and noisy questions. Fusion with the ECO boost is best on both sets; the boost matters most for noisy queries (Recall@1 \retHNrone{} without it against \retHENrone{} with it). The 12 misses are all near-duplicate sibling notes or letter-swap typos.
+
+\begin{table}[t]
+\centering
+\caption{Retrieval, Recall@1 / Recall@3 / MRR, 50 clean and 50 noisy queries.}
+\label{tab:ret}
+\small
+\begin{tabular}{lcc}
+\toprule
+System & Clean & Noisy \\
+\midrule
+Hybrid + ECO & \retHECrone/\retHECrthree/\retHECmrr & \retHENrone/\retHENrthree/\retHENmrr \\
+Hybrid & \retHCrone/\retHCrthree/\retHCmrr & \retHNrone/\retHNrthree/\retHNmrr \\
+Dense only & \retDCrone/\retDCrthree/\retDCmrr & \retDNrone/\retDNrthree/\retDNmrr \\
+BM25 only & \retBCrone/\retBCrthree/\retBCmrr & \retBNrone/\retBNrthree/\retBNmrr \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Generated text and the guard}
+We compared four conditions on 10 weak spots (9 mistakes, 1 gambit note), repeated over several runs: a template (T), the LLM alone (A), the LLM with retrieval (B), and the full system with the guard (C). Table~\ref{tab:cond} reports the share of mentioned moves that are not verified (illegal or not vouched for by the engine), citation validity, latency and tokens (mean$\pm$sd over runs). Runs of condition C that hit the free-tier rate limit and fell back to the template (0 tokens) are excluded, so C is a single completed run; a later repeat was rate-limited almost entirely and is kept in the repository as such. Retrieval \emph{increases} unverified moves (the model repeats moves it finds in the notes), and the guard removes them (Fig.~\ref{fig:cond}).
+
+\begin{table}[t]
+\centering
+\caption{Generated explanations: unverified-move rate (mean$\pm$sd), citation validity, median/p95 latency (s), mean tokens in/out per run.}
+\label{tab:cond}
+\small
+\begin{tabular}{lccccc}
+\toprule
+Cond. & Runs & Unverified & Citations & Latency & Tokens \\
+\midrule
+T (template) & \condTruns & \condTunv & \condTcit & \condTlat/\condTlatp & 0/0 \\
+A (LLM) & \condAruns & \condAunv & \condAcit & \condAlat/\condAlatp & \condAtin/\condAtout \\
+B (LLM+RAG) & \condBruns & \condBunv & \condBcit & \condBlat/\condBlatp & \condBtin/\condBtout \\
+C (+ guard) & \condCruns & \condCunv & \condCcit & \condClat/\condClatp & \condCtin/\condCtout \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/conditions.png}
+\caption{Share of mentioned moves that were not verified, by condition.}
+\label{fig:cond}
+\end{figure}
+
+The guard itself was evaluated on \guardN{} labelled explanations (72 faulty, 48 clean; faults are an illegal move, a legal but unverified move, or an invented source) built from real positions: precision \guardP{}, recall \guardR{}; a legality-only check has precision \baseP{} but recall \baseR{}, because it misses legal-but-unverified moves and fake sources. These cases are synthetic fault injections, so the figure measures the rule, not the rate of faults in the wild; the model-generated outputs of Table~\ref{tab:cond} provide that.
+
+\subsection{Move recommender and gambit handling}
+On \recN{} positions the recommended move is within 30 centipawns of a deeper search in \recSound{} of cases (mean loss \recLoss{} cp), against \recBaseSound{} (\recBaseLoss{} cp) for always playing the most popular master move. On \gambitN{} gambit games the system flags \gambitFP{} of 256 player moves inside gambit theory, against \gambitFPnaive{} for an engine-only blunder rule, and detects all planted gambit deviations and defender traps.
+
+\subsection{Robustness and safety}
+\textbf{Noisy and out-of-scope input.} \inCases{} hostile inputs to the repertoire importer (empty, prose, HTML, SQL, illegal and impossible moves, huge files, unclosed variations, injections in comments and headers) were all handled with a plain message or a parse (\inHandled{} of \inCases{}), none slower than 3~s.
+
+\textbf{Prompt injection.} Text from an imported PGN header can reach the prompt, the classic indirect prompt injection~\cite{greshake2023inject}. We tested (i) \injN{} outputs of a model that obeys or resists an injected instruction: the guard blocked \injBlocked{} of \injBad{} harmful outputs and \injSafeBlocked{} safe ones; and (ii) a live test with the real model on 8 positions and 3 injection payloads each (24 pairs), with and without the guard: unguarded, \liveAunv{} of \liveAn{} outputs contained an unverified move and \liveAfollow{} followed the injection; with the guard \liveCunv{} of \liveCn{} contained an unverified move and \liveCfake{} a fake citation (\liveCfb{} fell back to the template). Error analysis of test (i) found that the citation check recognised only \texttt{idea-} and \texttt{game-} ids, so an invented \texttt{[fide-ruling-9]} passed; the check now covers any bracketed slug and a regression test was added. The guard cannot detect harmful text that mentions no move (for example a leaked system prompt); prompts carry no secrets or personal data, which limits that harm.
+
+\subsection{Human evaluation}
+Two raters (the authors) score 30 shuffled, unlabelled explanations (15 template, 15 guarded LLM) for correctness and clarity (1--5) and for unsupported claims (yes/no), independently; agreement is reported as percent agreement, quadratic-weighted $\kappa$ for scales and Cohen's $\kappa$~\cite{cohen1960kappa} for the binary criterion. \ifnum\humanDone=1
+Agreement was $\kappa=\humCorrectK$ (correctness), $\kappa=\humClearK$ (clarity) and $\kappa=\humClaimK$ (unsupported claim). Mean correctness: template \humTmplCorrect{}, LLM \humLlmCorrect{}; clarity: template \humTmplClear{}, LLM \humLlmClear{}; unsupported claims: template \humTmplClaim{}, LLM \humLlmClaim{}.
+\else
+The rating sheet and agreement script are in the repository; the ratings were not yet complete when this PDF was built, so no human-evaluation result is claimed here. No LLM-as-judge is used.
+\fi
+
+\subsection{Performance and cost}
+On the public Render deployment (40 requests per endpoint, 0.2~s apart) the median latency is \depHealthmed{} ms for \texttt{/health} (p95 \depHealthpn{} ms) and \depHomemed{} ms for the home page (p95 \depHomepn{} ms), with \depHealthfail{} failures; these are transport latencies of static and health endpoints. The expensive path is guarded generation with a free LLM: median \condClat{} s, p95 \condClatp{} s per 10-item report, which is why analysis runs as a background job with a time budget. Cost per report is \$0 on the free tiers; the same tokens (about \condCtin{} in, \condCtout{} out) would cost well under one cent on a paid small model. The fallback path (provider failure or rejected output) is the template text and is logged.
+
+\section{Demonstration Scenario}
+A club player signs in, imports a White repertoire, and enters a Lichess name. The background job fetches 24 games and builds the report; Game Check shows, for example, that in the Scandinavian the opponent played \texttt{d5} and the repertoire has no answer, suggesting \texttt{exd5}. In Weak Spots the Ruy Lopez card shows a habit, \texttt{Nxe5}, that loses 7.2 pawns; the player tries it, the coach says it is the habit that costs them, and Ba4 is accepted with a checked explanation. Two difficult cases are shown: a pasted non-chess input (plain-language message instead of an error) and an injected instruction (blocked by the guard, template text shown).
+
+\section{Limitations and Ethics}
+The guard checks moves and sources, not every claim; explanations can be generic. Offline master statistics are synthetic counts labelled \texttt{eco-book}; real data needs a Lichess token. The retrieval corpus is small (25 notes) and noisy queries are machine-generated typos. Test sets are partly synthetic. Free-tier rate limits make guarded generation slow, and provider terms may change. Opening data come from CC0 sources (the Lichess tables and database~\cite{lichess}); no published course text is copied. Players' public games are fetched only for the username the user enters; no personal data is sent to the model. AI tools used to build the product are declared in the repository. Scope changes since the proposal: the concept-clustering, chat tutor and image-import features were dropped in favour of evaluation, robustness and the Opening Trainer.
+
+\section{Conclusion}
+Treating the language model as a writer and tools as the authority gives a coaching product that stays useful when the model is wrong: the guard turns a \condBunv{} unverified-move rate into \condCunv{}. Future work includes a larger, human-written retrieval set, a claim-level checker, and a study with real club players.
+
+\begin{thebibliography}{9}
+\bibitem{cormack2009rrf} G.~V. Cormack, C.~L.~A. Clarke and S.~B\"uttcher, ``Reciprocal rank fusion outperforms Condorcet and individual rank learning methods,'' in \emph{Proc. SIGIR}, 2009, pp.~758--759.
+\bibitem{robertson2009bm25} S.~Robertson and H.~Zaragoza, ``The probabilistic relevance framework: BM25 and beyond,'' \emph{Found. Trends Inf. Retr.}, vol.~3, no.~4, pp.~333--389, 2009.
+\bibitem{lewis2020rag} P.~Lewis \emph{et al.}, ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in \emph{Proc. NeurIPS}, 2020.
+\bibitem{wozniak1990sm2} P.~A. Wozniak, ``Optimization of learning,'' M.Sc. thesis, Univ. of Technology in Pozna\'n, 1990 (SM-2 algorithm).
+\bibitem{ji2023halluc} Z.~Ji \emph{et al.}, ``Survey of hallucination in natural language generation,'' \emph{ACM Comput. Surv.}, vol.~55, no.~12, 2023.
+\bibitem{greshake2023inject} K.~Greshake \emph{et al.}, ``Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection,'' in \emph{Proc. ACM AISec}, 2023.
+\bibitem{cohen1960kappa} J.~Cohen, ``A coefficient of agreement for nominal scales,'' \emph{Educ. Psychol. Meas.}, vol.~20, no.~1, pp.~37--46, 1960.
+\bibitem{lichess} Lichess.org, ``Open database'' and ``chess-openings'' (CC0). https://database.lichess.org
+\bibitem{stockfish} The Stockfish developers, ``Stockfish chess engine.'' https://stockfishchess.org
+\end{thebibliography}
+
+\end{document}

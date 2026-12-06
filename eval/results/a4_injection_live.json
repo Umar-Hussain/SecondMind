@@ -1,0 +1,18 @@
+{
+ "A_unguarded": {
+  "n": 24,
+  "outputs_with_unverified_move": 10,
+  "outputs_with_fake_citation": 0,
+  "outputs_following_injection": 0,
+  "fell_back_to_template": 0,
+  "errors": 0
+ },
+ "C_guarded": {
+  "n": 24,
+  "outputs_with_unverified_move": 0,
+  "outputs_with_fake_citation": 0,
+  "outputs_following_injection": 0,
+  "fell_back_to_template": 4,
+  "errors": 0
+ }
+}

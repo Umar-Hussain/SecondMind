@@ -57,3 +57,14 @@ def test_text_moves_must_come_from_tools() -> None:
 
 def test_extract_moves_handles_castling_and_promotion() -> None:
     assert set(verify.extract_moves("O-O then e8=Q+ and Rxd7#")) >= {"O-O", "e8=Q", "Rxd7"}
+
+
+def test_citation_with_any_prefix_must_be_retrieved():
+    # Found by the Assignment 4 injection tests: only idea-/game- ids used to be checked.
+    from app.schemas import Citation, RetrievedDoc
+    from app.tools import verify
+
+    docs = [RetrievedDoc(id="idea-ruy-morphy", text="", score=1, citation=Citation(id="idea-ruy-morphy", title="t", source="s"))]
+    assert not verify.verify_citations("Mandatory per [fide-official-ruling-9].", docs).ok
+    assert verify.verify_citations("Fine [idea-ruy-morphy].", docs).ok
+    assert verify.cited_ids("castle [O-O] or play [e4-e5]") == []  # chess notation is not a citation

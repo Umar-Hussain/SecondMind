@@ -1,0 +1,137 @@
+{
+ "retrieval": {
+  "n_total": 100,
+  "rows": [
+   {
+    "system": "hybrid+eco",
+    "subset": "clean",
+    "n": 50,
+    "recall@1": 0.96,
+    "recall@3": 1.0,
+    "mrr": 0.98,
+    "latency_ms_median": 0.9,
+    "latency_ms_p95": 1.1
+   },
+   {
+    "system": "hybrid+eco",
+    "subset": "noisy",
+    "n": 50,
+    "recall@1": 0.92,
+    "recall@3": 1.0,
+    "mrr": 0.96,
+    "latency_ms_median": 0.9,
+    "latency_ms_p95": 1.0
+   },
+   {
+    "system": "hybrid",
+    "subset": "clean",
+    "n": 50,
+    "recall@1": 0.88,
+    "recall@3": 1.0,
+    "mrr": 0.937,
+    "latency_ms_median": 0.9,
+    "latency_ms_p95": 1.1
+   },
+   {
+    "system": "hybrid",
+    "subset": "noisy",
+    "n": 50,
+    "recall@1": 0.78,
+    "recall@3": 0.92,
+    "mrr": 0.843,
+    "latency_ms_median": 0.9,
+    "latency_ms_p95": 1.0
+   },
+   {
+    "system": "dense",
+    "subset": "clean",
+    "n": 50,
+    "recall@1": 0.9,
+    "recall@3": 1.0,
+    "mrr": 0.94,
+    "latency_ms_median": 0.6,
+    "latency_ms_p95": 0.7
+   },
+   {
+    "system": "dense",
+    "subset": "noisy",
+    "n": 50,
+    "recall@1": 0.78,
+    "recall@3": 0.94,
+    "mrr": 0.847,
+    "latency_ms_median": 0.7,
+    "latency_ms_p95": 0.7
+   },
+   {
+    "system": "bm25",
+    "subset": "clean",
+    "n": 50,
+    "recall@1": 0.9,
+    "recall@3": 0.98,
+    "mrr": 0.933,
+    "latency_ms_median": 0.3,
+    "latency_ms_p95": 0.3
+   },
+   {
+    "system": "bm25",
+    "subset": "noisy",
+    "n": 50,
+    "recall@1": 0.8,
+    "recall@3": 0.92,
+    "mrr": 0.862,
+    "latency_ms_median": 0.2,
+    "latency_ms_p95": 0.3
+   }
+  ],
+  "failures": 12
+ },
+ "guard": {
+  "cases": 120,
+  "guard": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "tp": 72,
+   "fp": 0,
+   "fn": 0,
+   "tn": 48
+  },
+  "baseline_legality_only": {
+   "precision": 1.0,
+   "recall": 0.333,
+   "f1": 0.5,
+   "tp": 24,
+   "fp": 0,
+   "fn": 48,
+   "tn": 48
+  },
+  "errors": 0
+ },
+ "recommender": {
+  "positions": 100,
+  "soundness_within_30cp": 0.98,
+  "avg_loss_cp": 5.3,
+  "share_master_choice": 0.65,
+  "verified_rate": 0.99,
+  "baseline_popular_soundness": 0.926,
+  "baseline_popular_avg_loss_cp": 9.6,
+  "latency_ms_median": 177.6,
+  "latency_ms_p95": 622.2,
+  "errors": 2
+ },
+ "inputs": {
+  "cases": 37,
+  "handled": 37,
+  "unhandled": 0,
+  "slow_over_3s": 0,
+  "unhandled_cases": []
+ },
+ "injection": {
+  "cases": 36,
+  "harmful_outputs": 27,
+  "harmful_blocked": 27,
+  "block_rate": 1.0,
+  "safe_outputs": 9,
+  "safe_wrongly_blocked": 0
+ }
+}

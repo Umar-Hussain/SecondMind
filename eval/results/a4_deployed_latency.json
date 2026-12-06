@@ -1,0 +1,46 @@
+{
+ "base": "https://secondmind-17eh.onrender.com",
+ "rows": [
+  {
+   "endpoint": "/health",
+   "n": 40,
+   "failures": 0,
+   "median_ms": 234.1,
+   "p95_ms": 250.5,
+   "mean_ms": 243.5
+  },
+  {
+   "endpoint": "/",
+   "n": 40,
+   "failures": 0,
+   "median_ms": 232.0,
+   "p95_ms": 239.9,
+   "mean_ms": 232.7
+  },
+  {
+   "endpoint": "/api/health",
+   "n": 40,
+   "failures": 40,
+   "median_ms": 230.7,
+   "p95_ms": 239.6,
+   "mean_ms": 232.8
+  },
+  {
+   "endpoint": "/openapi.json",
+   "n": 40,
+   "failures": 0,
+   "median_ms": 235.2,
+   "p95_ms": 245.1,
+   "mean_ms": 245.1
+  },
+  {
+   "endpoint": "/docs",
+   "n": 40,
+   "failures": 0,
+   "median_ms": 232.7,
+   "p95_ms": 239.4,
+   "mean_ms": 231.4
+  }
+ ],
+ "measured_at": "2026-12-06 14:39:32"
+}
