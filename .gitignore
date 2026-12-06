@@ -37,3 +37,7 @@ frontend/public/stockfish/
 # explorer cache used while building courses
 backend/data/courses/_explorer_cache.json
 logs/
+docs/paper/*.aux
+docs/paper/*.out
+docs/paper/*.log
+docs/paper/*.bbl
