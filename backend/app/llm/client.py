@@ -376,6 +376,15 @@ def time_budget(seconds: float):
         _deadline.reset(token)
 
 
+def llm_meta() -> dict:
+    """Provider, model and prompt version recorded with every logged LLM call (AI observability)."""
+    from app.llm.prompts import PROMPT_VERSION
+
+    st = get_settings()
+    model = st.anthropic_model if st.llm_provider.lower() == "anthropic" else st.llm_settings[1]
+    return {"provider": st.llm_provider, "model": model or "none", "prompt_version": PROMPT_VERSION}
+
+
 def generate_structured(prompt: str, schema: type[T], system: str = "", name: str = "structured",
                         max_retries: int = 2, max_tokens: int = 4000,
                         extra_check: Callable[[T], list[str]] | None = None) -> T:
@@ -397,12 +406,12 @@ def generate_structured(prompt: str, schema: type[T], system: str = "", name: st
             reasons = extra_check(obj) if extra_check else []
             if reasons:
                 raise ValueError("; ".join(reasons))
-            log_run("llm", name, {"prompt": prompt[:4000], "attempt": attempt}, {"text": reply.text[:4000]},
+            log_run("llm", name, {"prompt": prompt[:4000], "attempt": attempt, **llm_meta()}, {"text": reply.text[:4000]},
                     True, ms, reply.input_tokens, reply.output_tokens)
             return obj
         except (json.JSONDecodeError, ValidationError, ValueError) as exc:
             last_error = str(exc)[:1500]
-            log_run("llm", name, {"prompt": prompt[:4000], "attempt": attempt},
+            log_run("llm", name, {"prompt": prompt[:4000], "attempt": attempt, **llm_meta()},
                     {"text": reply.text[:4000], "error": last_error}, False, ms, reply.input_tokens,
                     reply.output_tokens)
             messages = messages + [
@@ -417,7 +426,7 @@ def generate_text(prompt: str, system: str = "", name: str = "text", max_tokens:
     backend = get_backend()
     start = time.perf_counter()
     reply = backend.text(system, [{"role": "user", "content": prompt}], max_tokens)
-    log_run("llm", name, {"prompt": prompt[:4000]}, {"text": reply.text[:4000]}, True,
+    log_run("llm", name, {"prompt": prompt[:4000], **llm_meta()}, {"text": reply.text[:4000]}, True,
             (time.perf_counter() - start) * 1000, reply.input_tokens, reply.output_tokens)
     return reply.text
 
@@ -427,6 +436,6 @@ def create_with_tools(system: str, messages: list[dict], tools: list[dict], name
     backend = get_backend()
     start = time.perf_counter()
     reply = backend.tools(system, messages, tools, max_tokens)
-    log_run("llm", name, {"turns": len(messages)}, {"text": reply.text[:2000], "stop": reply.stop_reason}, True,
+    log_run("llm", name, {"turns": len(messages), **llm_meta()}, {"text": reply.text[:2000], "stop": reply.stop_reason}, True,
             (time.perf_counter() - start) * 1000, reply.input_tokens, reply.output_tokens)
     return reply

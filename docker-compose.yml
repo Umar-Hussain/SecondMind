@@ -1,0 +1,44 @@
+# One command starts the whole system:   docker compose up --build
+# Then open http://localhost:8000
+#
+#   app  : FastAPI + the built React site + Stockfish (see Dockerfile)
+#   db   : PostgreSQL 16 (the deployed site uses Neon Postgres; SQLite is the default for local use)
+#
+# Secrets come from a git-ignored .env file (copy .env.example). Nothing secret is stored here.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: secondmind
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secondmind-local-only}
+      POSTGRES_DB: secondmind
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U secondmind"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PORT: "8000"
+      DATABASE_URL: postgresql+psycopg://secondmind:${POSTGRES_PASSWORD:-secondmind-local-only}@db:5432/secondmind
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  dbdata:
